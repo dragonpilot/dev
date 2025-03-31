@@ -82,6 +82,7 @@ class ToyotaFlags(IntFlag):
   # no resume button press required
   NO_STOP_TIMER_DEPRECATED = 256
 
+  TSS1_SNG = 2 ** 13
 
 def dbc_dict(pt, radar):
   return {Bus.pt: pt, Bus.radar: radar}

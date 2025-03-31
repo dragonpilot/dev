@@ -184,6 +184,9 @@ class CarController(CarControllerBase):
         if not should_resume and CS.out.cruiseState.standstill:
           self.standstill_req = True
 
+      if self.standstill_req and (self.CP.flags & ToyotaFlags.TSS1_SNG.value):
+        self.standstill_req = False
+
       if self.frame % 3 == 0:
         # Press distance button until we are at the correct bar length. Only change while enabled to avoid skipping startup popup
         if self.frame % 6 == 0 and self.CP.openpilotLongitudinalControl:
