@@ -63,6 +63,8 @@ class ToyotaFlags(IntFlag):
   # Detected flags
   HYBRID = 1
   HAS_BSM = 2  # blind spot monitoring
+  # dp - 2 was the legacy SMART_DSU id; upstream 1.0 reuses it for HAS_BSM, so SDSU takes its build-order bit
+  SDSU = 2 ** 15
   DISABLE_RADAR = 4
 
   # Static flags
