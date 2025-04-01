@@ -78,11 +78,19 @@ class AugmentedRoadView(CameraView):
     # Render the base camera view
     super()._render(self._content_rect)
 
+    hide_hud = False
+    # dp - the param is authored in km/h; convert here so ui_state carries no derived value
+    hide_hud_speed_ms = ui_state.dp_ui_hide_hud_speed_kph * 0.278
+    if hide_hud_speed_ms > 0. and ui_state.sm['carState'].vEgo > hide_hud_speed_ms:
+      hide_hud = True
+
     # Draw all UI overlays
     self.model_renderer.render(self._content_rect)
-    self._hud_renderer.render(self._content_rect)
+    if not hide_hud:
+      self._hud_renderer.render(self._content_rect)
     self.alert_renderer.render(self._content_rect)
-    self.driver_state_renderer.render(self._content_rect)
+    if not hide_hud:
+      self.driver_state_renderer.render(self._content_rect)
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
