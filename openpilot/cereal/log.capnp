@@ -2660,7 +2660,7 @@ struct Event {
 
     customReserved1 @108 :Custom.CustomReserved1;
 
-    customReserved2 @109 :Custom.CustomReserved2;
+    modelExt @109 :Custom.ModelExt;
 
     customReserved3 @110 :Custom.CustomReserved3;
 

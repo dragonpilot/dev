@@ -107,7 +107,7 @@ _services: dict[str, tuple] = {
 
   # dp_service_1
 
-  # dp_service_2
+  "modelExt": (True, 20.),
 
   # dp_service_3
 
