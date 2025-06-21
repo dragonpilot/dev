@@ -59,6 +59,7 @@ class CarController(CarControllerBase):
     self.distance_bar_frame = 0
     self.gra_acc_counter_last = None
     self.hca_mitigation = HCAMitigation(self.CCP)
+    self.dp_avoid_eps_lockout = CP.flags & VolkswagenFlags.AVOID_EPS_LOCKOUT
 
   def update(self, CC, CS, now_nanos):
     actuators = CC.actuators
@@ -105,7 +106,13 @@ class CarController(CarControllerBase):
 
       else:
         if CC.latActive:
-          new_torque = int(round(actuators.torque * self.CCP.STEER_MAX))
+          if self.dp_avoid_eps_lockout:
+            #根據速度縮放new_torque扭力上限
+            torque_scale = np.interp(CS.out.vEgo, [0.4, 3.5, 4.0], [0.8, 0.95, 1.0])
+            scaled_steer_max = self.CCP.STEER_MAX * torque_scale
+            new_torque = int(round(actuators.torque * scaled_steer_max))
+          else:
+            new_torque = int(round(actuators.torque * self.CCP.STEER_MAX))
           apply_torque = apply_driver_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorque, self.CCP)
 
         apply_torque = self.hca_mitigation.update(apply_torque, self.apply_torque_last)
