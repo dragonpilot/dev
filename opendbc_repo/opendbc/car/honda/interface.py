@@ -9,6 +9,7 @@ from opendbc.car.honda.carcontroller import CarController
 from opendbc.car.honda.carstate import CarState
 from opendbc.car.honda.radar_interface import RadarInterface
 from opendbc.car.interfaces import CarInterfaceBase
+from opendbc.car.honda.eps_mod import EPS_MOD_PID  # dp - eps-mod
 
 TransmissionType = structs.CarParams.TransmissionType
 
@@ -93,6 +94,10 @@ class CarInterface(CarInterfaceBase):
     for fw in car_fw:
       if fw.ecu == "eps" and b"," in fw.fwVersion:
         ret.dashcamOnly = True
+        # dp - eps-mod: the modified EPS is supported. Undo the line above instead of replacing it,
+        # so upstream's detection stays untouched
+        ret.dashcamOnly = False
+        ret.flags |= HondaFlags.EPS_MODIFIED.value
 
     if candidate == CAR.HONDA_CIVIC:
       ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = [[1.1], [0.33]]
@@ -172,6 +177,11 @@ class CarInterface(CarInterfaceBase):
     else:
       ret.steerActuatorDelay = 0.15
       CarInterfaceBase.configure_torque_tune(candidate, ret.lateralTuning)
+
+    # dp - eps-mod: the modified EPS delivers more torque, so it runs lower gains. Applied below the per-car
+    # chain so it never shares a hunk with upstream's tuning lines
+    if ret.flags & HondaFlags.EPS_MODIFIED and candidate in EPS_MOD_PID:
+      ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = EPS_MOD_PID[candidate]
 
     if candidate == CAR.ACURA_RDX_3G_MMR:
       CarControllerParams.BOSCH_GAS_LOOKUP_V = [0, 2000] # alpha longitudinal pedal tuning
