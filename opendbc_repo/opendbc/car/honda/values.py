@@ -91,6 +91,9 @@ class HondaFlags(IntFlag):
   HYBRID = 2048
   BOSCH_TJA_CONTROL = 4096
 
+  # dp - eps-mod: the EPS runs modified firmware (a comma in its fw version)
+  EPS_MODIFIED = 2 ** 13
+
 
 # Car button codes
 class CruiseButtons:
