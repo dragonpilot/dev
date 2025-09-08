@@ -331,7 +331,8 @@ static bool toyota_tx_hook(const CANPacket_t *msg) {
   }
 
   // UDS: Only tester present ("\x0F\x02\x3E\x00\x00\x00\x00\x00") allowed on diagnostics address
-  if (msg->addr == 0x750U) {
+  // dp - lock_ctrl bypasses this restriction to allow any UDS message
+  if ((msg->addr == 0x750U) && !safety_setup.toyota_lock_ctrl) {
     // this address is sub-addressed. only allow tester present to radar (0xF)
     bool invalid_uds_msg = GET_BYTES_64_LE(msg, 0, 8) != 0x00000000003E020FULL;
     if (invalid_uds_msg) {
@@ -378,12 +379,17 @@ static safety_config toyota_init(uint16_t param) {
   const uint32_t TOYOTA_PARAM_UNSUPPORTED_DSU = 16UL << TOYOTA_PARAM_OFFSET;
   safety_setup.toyota_unsupported_dsu = GET_FLAG(param, TOYOTA_PARAM_UNSUPPORTED_DSU);
 
+  // dp - lock ctrl
+  const uint32_t TOYOTA_PARAM_LOCK_CTRL = 32UL << TOYOTA_PARAM_OFFSET;
+  safety_setup.toyota_lock_ctrl = GET_FLAG(param, TOYOTA_PARAM_LOCK_CTRL);
+
   safety_setup.toyota_alt_brake = GET_FLAG(param, TOYOTA_PARAM_ALT_BRAKE);
   safety_setup.toyota_stock_longitudinal = GET_FLAG(param, TOYOTA_PARAM_STOCK_LONGITUDINAL);
   safety_setup.toyota_lta = GET_FLAG(param, TOYOTA_PARAM_LTA);
   uint32_t eps_factor = param & TOYOTA_EPS_FACTOR;
   safety_setup.toyota_dbc_eps_torque_factor = (int)eps_factor;
 
+  // upstream TX selection + dp features via tx_ext (lock_ctrl, long_filter)
   safety_config ret;
   if (safety_setup.toyota_secoc) {
     if (safety_setup.toyota_stock_longitudinal) {
@@ -430,6 +436,19 @@ static safety_config toyota_init(uint16_t param) {
   return ret;
 }
 
+// dp - tx_ext hook for dragonpilot-specific TX messages (lock_ctrl)
+static TxExtResult toyota_tx_ext_hook(const CANPacket_t *msg) {
+  TxExtResult result = {.allowed = false, .check_relay = false};
+  uint32_t len = GET_LEN(msg);
+
+  // dp - lock_ctrl: allow any UDS message on 0x750 (stock long already has tester present only)
+  if ((msg->addr == 0x750U) && safety_setup.toyota_lock_ctrl && (msg->bus == 0U) && (len == 8U)) {
+    result.allowed = true;
+  }
+
+  return result;
+}
+
 // dp - rx_ext hook for optional messages (placeholder)
 static void toyota_rx_ext_hook(const CANPacket_t *msg) {
   if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
@@ -454,6 +473,7 @@ static const safety_hooks toyota_hooks = {
   .rx = toyota_rx_hook,
   .rx_ext = toyota_rx_ext_hook,
   .tx = toyota_tx_hook,
+  .tx_ext = toyota_tx_ext_hook,
   .get_checksum = toyota_get_checksum,
   .compute_checksum = toyota_compute_checksum,
   .get_quality_flag_valid = toyota_get_quality_flag_valid,

@@ -400,6 +400,7 @@ typedef struct {
   bool toyota_lta;
   int toyota_dbc_eps_torque_factor;   // conversion factor for STEER_TORQUE_EPS in %: see dbc file
   bool toyota_unsupported_dsu;  // dp - ALKA: ACC main comes from DSU_CRUISE (0x365), not PCM_CRUISE_2 (0x1D3)
+  bool toyota_lock_ctrl;  // dp - door lock/unlock: any UDS frame on 0x750 is allowed, not only tester present
 
   bool volkswagen_longitudinal;
   bool volkswagen_meb_alt_crc;
