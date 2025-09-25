@@ -110,6 +110,8 @@ static void subaru_rx_hook(const CANPacket_t *msg) {
 static bool subaru_tx_hook(const CANPacket_t *msg) {
   const TorqueSteeringLimits SUBARU_STEERING_LIMITS      = SUBARU_STEERING_LIMITS_GENERATOR(2047, 50, 70);
   const TorqueSteeringLimits SUBARU_GEN2_STEERING_LIMITS = SUBARU_STEERING_LIMITS_GENERATOR(1000, 40, 40);
+  // dp - torque-3071
+  const TorqueSteeringLimits SUBARU_IMPREZA_2018_STEERING_LIMITS = SUBARU_STEERING_LIMITS_GENERATOR(3071, 60, 60);
 
   const LongitudinalLimits SUBARU_LONG_LIMITS = {
     .min_gas = 808,       // appears to be engine braking
@@ -130,7 +132,10 @@ static bool subaru_tx_hook(const CANPacket_t *msg) {
 
     bool steer_req = GET_BIT(msg, 29U);
 
-    const TorqueSteeringLimits limits = safety_setup.subaru_gen2 ? SUBARU_GEN2_STEERING_LIMITS : SUBARU_STEERING_LIMITS;
+    // dp - torque-3071: was `safety_setup.subaru_gen2 ? SUBARU_GEN2_STEERING_LIMITS : SUBARU_STEERING_LIMITS`.
+    // The limits are chosen here because steer_torque_cmd_checks keeps state and must run exactly once
+    const TorqueSteeringLimits limits = safety_setup.subaru_gen2 ? SUBARU_GEN2_STEERING_LIMITS :
+      (safety_setup.subaru_impreza_2018 ? SUBARU_IMPREZA_2018_STEERING_LIMITS : SUBARU_STEERING_LIMITS);
     violation = steer_torque_cmd_checks(desired_torque, steer_req, limits);
   }
 
@@ -167,6 +172,10 @@ static safety_config subaru_init(uint16_t param) {
   const uint16_t SUBARU_PARAM_GEN2 = 1;
 
   safety_setup.subaru_gen2 = GET_FLAG(param, SUBARU_PARAM_GEN2);
+
+  // dp - torque-3071
+  const uint16_t SUBARU_PARAM_IMPREZA_2018 = 8;  // mirrors SubaruSafetyFlags.IMPREZA_2018
+  safety_setup.subaru_impreza_2018 = GET_FLAG(param, SUBARU_PARAM_IMPREZA_2018);
 
   // TODO: re-enable once more work is done on the limits
   // revert this in the PR that re-enables Subaru longitudinal: https://github.com/commaai/opendbc/pull/3689
