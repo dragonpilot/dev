@@ -231,6 +231,7 @@ class VolkswagenFlags(IntFlag):
   MEB = 16
   MEB_GEN2 = 128
 
+  A0SnG = 2 ** 10
 
 @dataclass
 class VolkswagenMLBPlatformConfig(PlatformConfig):
@@ -241,7 +242,6 @@ class VolkswagenMLBPlatformConfig(PlatformConfig):
   def init(self):
     self.flags |= VolkswagenFlags.MLB
 
-  A0SnG = 2 ** 10
 
 @dataclass
 class VolkswagenMQBPlatformConfig(PlatformConfig):
