@@ -374,6 +374,7 @@ typedef struct {
   bool honda_bosch_radarless;
   bool honda_bosch_canfd;
   HondaHw honda_hw;
+  bool honda_nidec_stock_long;  // dp - nidec-stock-long: the stock ACC keeps gas and brake, openpilot only steers
 
   bool hyundai_ev_gas_signal;
   bool hyundai_hybrid_gas_signal;
