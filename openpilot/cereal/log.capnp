@@ -2664,7 +2664,7 @@ struct Event {
 
     customReserved3 @110 :Custom.CustomReserved3;
 
-    customReserved4 @111 :Custom.CustomReserved4;
+    liveGPS @111 :Custom.LiveGPS;
 
     customReserved5 @112 :Custom.CustomReserved5;
 

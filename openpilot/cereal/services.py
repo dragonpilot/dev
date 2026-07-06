@@ -111,7 +111,7 @@ _services: dict[str, tuple] = {
 
   # dp_service_3
 
-  # dp_service_4
+  "liveGPS": (True, 0.),
 
   # dp_service_5
 
