@@ -144,7 +144,11 @@ class CarInterface(CarInterfaceBase):
       safety_configs.insert(0, get_safety_config(structs.CarParams.SafetyModel.noOutput))
     ret.safetyConfigs = safety_configs
 
-    if dp_params & structs.DPFlags.VagA0SnG:
+    # dp - imported here rather than at the top so this feature's whole footprint in this
+    # upstream file is one hunk: dropping the feature drops the import with it, and the
+    # other vag features that patch this function never conflict on a shared import.
+    from opendbc.car.dp_params import DP_CAR
+    if DP_CAR["dp_vag_a0_sng"]:
       ret.flags |= VolkswagenFlags.A0SnG.value
 
     return ret
