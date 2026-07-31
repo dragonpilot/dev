@@ -110,7 +110,11 @@ class CarInterface(CarInterfaceBase):
     ret.openpilotLongitudinalControl = ((bool(ret.flags & ToyotaFlags.TSS2) and not (ret.flags & ToyotaFlags.RADAR_ACC)) or
                                         bool(ret.flags & ToyotaFlags.DISABLE_RADAR.value))
 
-    if dp_params & structs.DPFlags.ToyotaStockLon:
+    # dp - imported here rather than at the top so this feature's whole footprint in this
+    # upstream file is one hunk: dropping the feature drops the import with it, and the
+    # other toyota features that patch this function never conflict on a shared import.
+    from opendbc.car.dp_params import DP_CAR
+    if DP_CAR["dp_toyota_stock_lon"]:
       ret.openpilotLongitudinalControl = False
       ret.alphaLongitudinalAvailable = False
 
