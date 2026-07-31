@@ -119,7 +119,8 @@ class CarState(CarStateBase):
     ret.steeringPressed = abs(ret.steeringTorque) > STEER_THRESHOLD
 
     if self.zss.enabled:
-      self.zss.set_values(can_parsers[Bus.zss])
+      from opendbc.car.toyota.zss import ZssBus
+      self.zss.set_values(can_parsers[ZssBus.zss])
       ret.steeringAngleDeg = self.zss.get_steering_angle_deg(cp.vl["PCM_CRUISE"]["CRUISE_ACTIVE"], ret.steeringAngleDeg)
 
     # Check EPS LKA/LTA fault status
@@ -221,6 +222,7 @@ class CarState(CarStateBase):
     }
 
     if CP.flags & ToyotaFlags.ZSS:
-      parsers[Bus.zss] = CANParser("toyota_zss", [("SECONDARY_STEER_ANGLE", float('nan'))], 0)
+      from opendbc.car.toyota.zss import ZssBus
+      parsers[ZssBus.zss] = CANParser("toyota_zss", [("SECONDARY_STEER_ANGLE", float('nan'))], 0)
 
     return parsers

@@ -1,5 +1,15 @@
+from enum import StrEnum, auto
+
 from opendbc.car.toyota.values import ToyotaFlags
 from opendbc.can.parser import CANParser
+
+
+class ZssBus(StrEnum):
+  """dp - a get_can_parsers key names a parser, not a bus. This parser reads bus 0, the
+  same bus as Bus.pt; only its DBC differs, so it needs a key of its own but no entry in
+  upstream's Bus enum. Owning it here keeps this feature out of opendbc/car/__init__.py."""
+  zss = auto()
+
 
 ANGLE_DIFF_THRESHOLD = 4.0
 THRESHOLD_COUNT = 10
