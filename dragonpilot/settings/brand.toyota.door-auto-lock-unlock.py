@@ -12,5 +12,6 @@ ITEMS = [
     "flags": "PERSISTENT",
     "param_type": "BOOL",
     "default": "0",
+    "car_param": True,
   },
 ]
