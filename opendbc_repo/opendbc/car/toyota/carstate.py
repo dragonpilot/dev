@@ -201,7 +201,8 @@ class CarState(CarStateBase):
 
     elif self.sdsu.enabled:
       # The follow distance button signal as forwarded by the sdsu
-      self.sdsu.update_states(can_parsers[Bus.sdsu])
+      from opendbc.car.toyota.sdsu import SdsuBus
+      self.sdsu.update_states(can_parsers[SdsuBus.sdsu])
       prev_distance_button = self.distance_button
       self.distance_button = self.sdsu.dist_btn
 
@@ -228,6 +229,7 @@ class CarState(CarStateBase):
     }
 
     if CP.flags & ToyotaFlags.SDSU:
-      parsers[Bus.sdsu] = CANParser("toyota_sdsu", [("SDSU", 100)], 0)
+      from opendbc.car.toyota.sdsu import SdsuBus
+      parsers[SdsuBus.sdsu] = CANParser("toyota_sdsu", [("SDSU", 100)], 0)
 
     return parsers
