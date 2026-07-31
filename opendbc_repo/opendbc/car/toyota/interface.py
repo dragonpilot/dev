@@ -126,7 +126,11 @@ class CarInterface(CarInterfaceBase):
       if ret.flags & ToyotaFlags.HYBRID.value:
         ret.longitudinalActuatorDelay = 0.05
 
-    if dp_params & structs.DPFlags.ToyotaTSS1SnG:
+    # dp - imported here rather than at the top so this feature's whole footprint in this
+    # upstream file is one hunk: dropping the feature drops the import with it, and the
+    # other toyota features that patch this function never conflict on a shared import.
+    from opendbc.car.dp_params import DP_CAR
+    if DP_CAR["dp_toyota_tss1_sng"]:
       ret.flags |= ToyotaFlags.TSS1_SNG.value
 
     return ret
