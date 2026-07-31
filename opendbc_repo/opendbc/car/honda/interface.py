@@ -55,7 +55,11 @@ class CarInterface(CarInterfaceBase):
       ret.safetyConfigs = [get_safety_config(structs.CarParams.SafetyModel.hondaNidec)]
       ret.openpilotLongitudinalControl = True
 
-      if dp_params & structs.DPFlags.HondaNidecStockLong:
+      # dp - imported here rather than at the top so this feature's whole footprint in this
+      # upstream file is one hunk: dropping the feature drops the import with it, and any
+      # other honda feature that patches this function never conflicts on a shared import.
+      from opendbc.car.dp_params import DP_CAR
+      if DP_CAR["dp_honda_nidec_stock_long"]:
         ret.openpilotLongitudinalControl = False
 
       ret.pcmCruise = True
