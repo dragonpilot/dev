@@ -13,13 +13,19 @@ for non-commercial purposes only, subject to the following conditions:
   generate revenue) is prohibited without explicit written permission from
   the copyright holder.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ESCC radar interceptor module.
 """
 from enum import StrEnum, auto
 
 from opendbc.can import CANParser
+from opendbc.car.hyundai.values import HyundaiFlags
 
 
 class EsccBus(StrEnum):
@@ -38,8 +44,6 @@ class ESCC:
   MSG_ID = 0x2AB
 
   def __init__(self, flags: int):
-    # imported here rather than at the top to avoid a circular import with values.py
-    from opendbc.car.hyundai.values import HyundaiFlags
     self.enabled = bool(flags & HyundaiFlags.ESCC.value)
     self.cmd_act = 0          # AEB_CmdAct
     self.aeb_warning = 0      # CF_VSM_Warn_SCC12
