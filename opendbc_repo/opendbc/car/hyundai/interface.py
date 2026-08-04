@@ -169,6 +169,14 @@ class CarInterface(CarInterfaceBase):
 
   @staticmethod
   def init(CP, can_recv, can_send, communication_control=None):
+    # dp - ESCC: radar stays alive; ask it for full track output (persistent, used next drive)
+    # - startup init only, deinit must not re-trigger the UDS write. Checked here, before
+    # communication_control gets defaulted below, so deinit's non-None re-entry into init()
+    # (it always passes its own communication_control) correctly fails this guard.
+    if communication_control is None and CP.flags & HyundaiFlags.ESCC and CP.flags & HyundaiFlags.MANDO_RADAR:
+      from opendbc.car.hyundai import escc
+      escc.enable_radar_tracks(can_recv, can_send, bus=0, addr=0x7d0)
+
     # 0x80 silences response
     if communication_control is None:
       communication_control = bytes([uds.SERVICE_TYPE.COMMUNICATION_CONTROL, 0x80 | uds.CONTROL_TYPE.DISABLE_RX_DISABLE_TX, uds.MESSAGE_TYPE.NORMAL])
@@ -178,11 +186,6 @@ class CarInterface(CarInterfaceBase):
       if CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG.value:
         addr, bus = 0x730, CanBus(CP).ECAN
       disable_ecu(can_recv, can_send, bus=bus, addr=addr, com_cont_req=communication_control)
-
-    # dp - ESCC: radar stays alive; ask it for full track output (persistent, used next drive)
-    if CP.flags & HyundaiFlags.ESCC and CP.flags & HyundaiFlags.MANDO_RADAR:
-      from opendbc.car.hyundai import escc
-      escc.enable_radar_tracks(can_recv, can_send, bus=0, addr=0x7d0)
 
     # for blinkers
     if CP.flags & HyundaiFlags.CANFD_ENABLE_BLINKERS:
