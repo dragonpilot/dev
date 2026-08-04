@@ -314,3 +314,38 @@ class TestEsccInit:
     with mock.patch("opendbc.car.hyundai.escc.enable_radar_tracks") as m_tracks:
       CarInterface.deinit(CP, mock.MagicMock(), mock.MagicMock())
       m_tracks.assert_not_called()
+
+
+from opendbc.car.hyundai.radar_interface import RadarInterface
+
+
+class TestEsccRadarInterface:
+  def test_escc_lead_point(self):
+    CP = _get_params(with_escc=True, with_radar_tracks=False)
+    ri = RadarInterface(CP)
+    assert ri.trigger_msg == ESCC.MSG_ID
+    packer = CANPacker("hyundai_escc")
+    msg = packer.make_can_msg("ESCC", 0, {
+      "ACC_ObjStatus": 1, "ACC_ObjDist": 42.5, "ACC_ObjRelSpd": -3.2, "ACC_ObjLatPos": 1.5,
+    })
+    rr = ri.update([(0, [msg])])
+    assert rr is not None
+    assert len(rr.points) == 1
+    pt = rr.points[0]
+    assert abs(pt.dRel - 42.5) < 0.11
+    assert abs(pt.vRel - (-3.2)) < 0.11
+    assert abs(pt.yRel - (-1.5)) < 0.11
+
+  def test_escc_lead_clears_when_invalid(self):
+    CP = _get_params(with_escc=True, with_radar_tracks=False)
+    ri = RadarInterface(CP)
+    packer = CANPacker("hyundai_escc")
+    ri.update([(0, [packer.make_can_msg("ESCC", 0, {"ACC_ObjStatus": 1, "ACC_ObjDist": 10.0})])])
+    rr = ri.update([(0, [packer.make_can_msg("ESCC", 0, {"ACC_ObjStatus": 0})])])
+    assert len(rr.points) == 0
+
+  def test_tracks_path_untouched(self):
+    CP = _get_params(with_escc=True, with_radar_tracks=True)
+    ri = RadarInterface(CP)
+    # tracks fingerprinted -> upstream tracks parser and trigger message, not ESCC
+    assert ri.trigger_msg != ESCC.MSG_ID
