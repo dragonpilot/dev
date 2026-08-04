@@ -212,6 +212,11 @@ static bool hyundai_tx_hook(const CANPacket_t *msg) {
     if ((aeb_decel_cmd != 0U) || aeb_req || aeb_stop_req) {
       violation = true;
     }
+    // dp - ESCC relays the radar's own AEB decel command and request through the SCC12 we transmit.
+    // AEB_StopReq is never relayed, so it stays a violation.
+    if (safety_setup.hyundai_escc) {
+      violation = raw_violation || val_violation || aeb_stop_req;
+    }
 
     if (violation) {
       tx = false;
@@ -270,6 +275,11 @@ static safety_config hyundai_init(uint16_t param) {
     HYUNDAI_LONG_COMMON_TX_MSGS(2)
   };
 
+  // dp - ESCC: no FCA11/FCA12/radar-UDS - the live radar owns them
+  static const CanMsg HYUNDAI_LONG_ESCC_TX_MSGS[] = {
+    HYUNDAI_LONG_COMMON_TX_MSGS(0)
+  };
+
   hyundai_common_init(param);
   safety_setup.hyundai_legacy = false;
 
@@ -296,6 +306,10 @@ static safety_config hyundai_init(uint16_t param) {
       SET_TX_MSGS(HYUNDAI_CAMERA_SCC_LONG_TX_MSGS, ret);
     } else {
       SET_TX_MSGS(HYUNDAI_LONG_TX_MSGS, ret);
+    }
+    // dp - ESCC: takes precedence over both lists above
+    if (safety_setup.hyundai_escc) {
+      SET_TX_MSGS(HYUNDAI_LONG_ESCC_TX_MSGS, ret);
     }
   } else if (safety_setup.hyundai_camera_scc) {
     static const RxCheck hyundai_cam_scc_rx_checks[] = {

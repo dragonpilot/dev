@@ -386,6 +386,7 @@ typedef struct {
   bool hyundai_legacy;
   bool hyundai_canfd_alt_buttons;
   bool hyundai_canfd_lka_steer_msg_alt;
+  bool hyundai_escc;  // dp - ESCC radar interceptor: the radar stays alive and its AEB state is relayed through SCC12
 
   bool nissan_alt_eps;
 
