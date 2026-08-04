@@ -152,6 +152,19 @@ class CarInterface(CarInterfaceBase):
     if candidate in (CAR.KIA_OPTIMA_H,):
       ret.dashcamOnly = True
 
+    # dp - ESCC radar interceptor: keeps stock radar + AEB alive while op does longitudinal.
+    # Blocks the radar's SCC11-14, re-broadcasts AEB state + lead on 0x2AB, passes FCA11/12 through.
+    if not (ret.flags & HyundaiFlags.CANFD) and 0x2AB in fingerprint[0]:
+      ret.flags |= HyundaiFlags.ESCC.value
+      ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.ESCC.value
+      if ret.radarUnavailable:
+        # no radar tracks fingerprinted -> radar interface uses the single lead in 0x2AB
+        ret.flags |= HyundaiFlags.ESCC_LEAD.value
+        ret.radarUnavailable = False
+      print("----------------------------------------------")
+      print("dragonpilot: ESCC detected!")
+      print("----------------------------------------------")
+
     return ret
 
   @staticmethod

@@ -66,6 +66,7 @@ class HyundaiSafetyFlags(IntFlag):
   CANFD_LKA_STEER_MSG_ALT = 128
   FCEV_GAS = 256
   ALT_LIMITS_2 = 512
+  ESCC = 1024  # dp - ESCC radar interceptor
 
 
 # Hyundai/Kia/Genesis SCC (Smart Cruise Control) and steering architecture:

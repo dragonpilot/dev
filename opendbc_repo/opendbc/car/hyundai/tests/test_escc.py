@@ -83,3 +83,49 @@ class TestEsccModule:
     assert abs(vl["ACC_ObjRelSpd"] - (-3.2)) < 0.11
     assert abs(vl["ACC_ObjLatPos"] - 1.5) < 0.11
     assert vl["ACC_ObjStatus"] == 1
+
+
+from opendbc.car import gen_empty_fingerprint
+from opendbc.car.hyundai.interface import CarInterface
+from opendbc.car.hyundai.values import CAR, HyundaiFlags, HyundaiSafetyFlags
+
+RADAR_TRACK_ADDR = 0x500  # first Mando radar track message, bus 1
+
+
+def _get_params(with_escc, with_radar_tracks=False, candidate=CAR.HYUNDAI_SONATA):
+  fingerprint = gen_empty_fingerprint()
+  if with_escc:
+    fingerprint[0][ESCC.MSG_ID] = 8
+  if with_radar_tracks:
+    fingerprint[1][RADAR_TRACK_ADDR] = 8
+  return CarInterface.get_params(candidate, fingerprint, [], alpha_long=True, is_release=False, docs=False)
+
+
+class TestEsccDetection:
+  def test_no_escc_no_flag(self):
+    CP = _get_params(with_escc=False)
+    assert not (CP.flags & HyundaiFlags.ESCC.value)
+    assert not (CP.safetyConfigs[-1].safetyParam & HyundaiSafetyFlags.ESCC.value)
+
+  def test_escc_detected(self):
+    CP = _get_params(with_escc=True)
+    assert CP.flags & HyundaiFlags.ESCC.value
+    assert CP.safetyConfigs[-1].safetyParam & HyundaiSafetyFlags.ESCC.value
+    assert not CP.radarUnavailable
+
+  def test_escc_lead_fallback_when_no_tracks(self):
+    CP = _get_params(with_escc=True, with_radar_tracks=False)
+    assert CP.flags & HyundaiFlags.ESCC_LEAD.value
+
+  def test_escc_tracks_path_when_tracks_fingerprinted(self):
+    # HYUNDAI_SONATA is a Mando-radar platform with Bus.radar in its DBC config
+    CP = _get_params(with_escc=True, with_radar_tracks=True)
+    assert CP.flags & HyundaiFlags.ESCC.value
+    assert not (CP.flags & HyundaiFlags.ESCC_LEAD.value)
+    assert not CP.radarUnavailable
+
+  def test_canfd_never_detects_escc(self):
+    fingerprint = gen_empty_fingerprint()
+    fingerprint[0][ESCC.MSG_ID] = 8
+    CP = CarInterface.get_params(CAR.HYUNDAI_IONIQ_5, fingerprint, [], alpha_long=True, is_release=False, docs=False)
+    assert not (CP.flags & HyundaiFlags.ESCC.value)
