@@ -349,3 +349,51 @@ class TestEsccRadarInterface:
     ri = RadarInterface(CP)
     # tracks fingerprinted -> upstream tracks parser and trigger message, not ESCC
     assert ri.trigger_msg != ESCC.MSG_ID
+
+
+class TestEsccReplayScenario:
+  """Synthetic-CAN replay: a scripted 3-phase drive fed frame-by-frame through
+  CarState + RadarInterface. Phase 1: lead appears. Phase 2: AEB warning (FCW).
+  Phase 3: AEB braking. Assert outputs at every frame."""
+
+  def test_scenario(self):
+    CP = _get_params(with_escc=True, with_radar_tracks=False)
+    cs = CarState(CP)
+    parsers = cs.get_can_parsers(CP)
+    ri = RadarInterface(CP)
+    escc_packer = CANPacker("hyundai_escc")
+
+    def frame(escc_values):
+      msg = escc_packer.make_can_msg("ESCC", 0, escc_values)
+      parsers[EsccBus.escc].update([0, [msg]])
+      ret = cs.update(parsers)
+      rr = ri.update([(0, [msg])])
+      return ret, rr
+
+    # phase 1: lead at 50m closing at 2 m/s, no AEB
+    for i in range(50):
+      ret, rr = frame({"ACC_ObjStatus": 1, "ACC_ObjDist": 50.0 - i * 0.4, "ACC_ObjRelSpd": -2.0})
+      assert not ret.stockAeb and not ret.stockFcw
+      assert rr is not None and len(rr.points) == 1
+      assert abs(rr.points[0].dRel - (50.0 - i * 0.4)) < 0.11
+
+    # phase 2: FCW - warning without braking
+    for _ in range(10):
+      ret, rr = frame({"ACC_ObjStatus": 1, "ACC_ObjDist": 30.0, "ACC_ObjRelSpd": -2.0,
+                       "CF_VSM_Warn_SCC12": 2})
+      assert ret.stockFcw and not ret.stockAeb
+
+    # phase 3: AEB braking - mirror must carry the decel command into our SCC12
+    for _ in range(10):
+      ret, rr = frame({"ACC_ObjStatus": 1, "ACC_ObjDist": 10.0, "ACC_ObjRelSpd": -5.0,
+                       "CF_VSM_Warn_SCC12": 2, "CF_VSM_DecCmdAct_SCC12": 1,
+                       "AEB_CmdAct": 1, "CR_VSM_DecCmd_SCC12": 0.98})
+      assert ret.stockAeb and not ret.stockFcw
+      scc12 = {}
+      cs.escc.update_scc12(scc12)
+      assert scc12["AEB_CmdAct"] == 1
+      assert abs(scc12["CR_VSM_DecCmd"] - 0.98) < 0.011
+
+    # lead disappears
+    ret, rr = frame({"ACC_ObjStatus": 0})
+    assert len(rr.points) == 0
