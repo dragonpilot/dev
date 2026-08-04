@@ -230,6 +230,36 @@ class TestEsccTx:
     assert abs(vl["CR_VSM_DecCmd"] - 0.98) < 0.011
     assert vl["AEB_Status"] == 2
 
+  def test_scc12_checksum_covers_mirror(self):
+    # Pins the ordering that escc.update_scc12() must run BEFORE the SCC12 checksum
+    # is computed (hyundaican.py: splice, then pack+sum, then set CR_VSM_ChkSum).
+    # CANParser has no checksum profile for "hyundai_can_generated" (see dbc.py
+    # get_checksum_state), so it never validates CR_VSM_ChkSum on its own - a
+    # regression that spliced the AEB mirror in AFTER the checksum was computed
+    # would still decode fine and pass test_scc12_carries_mirror. This test
+    # recomputes the checksum independently (mirroring hyundaican.py's algorithm)
+    # over the actually-transmitted bytes and checks it matches the transmitted
+    # CR_VSM_ChkSum, which only holds if the splice happened before checksumming.
+    CP = _get_params(with_escc=True)
+    escc = ESCC(CP.flags)
+    escc.cmd_act, escc.aeb_warning, escc.aeb_dec_cmd_act, escc.aeb_dec_cmd = 1, 2, 1, 0.98
+    cmds = _acc_commands(CP, escc)
+    scc12 = next(m for m in cmds if m[0] == SCC12_ADDR)
+
+    parser = CANParser("hyundai_can_generated", [("SCC12", 50)], 0)
+    parser.update([0, [scc12]])
+    vl = dict(parser.vl["SCC12"])
+    transmitted_checksum = int(vl["CR_VSM_ChkSum"])
+
+    # re-pack the decoded signals with CR_VSM_ChkSum absent (defaults to 0), exactly
+    # like hyundaican.py's first pass before it knows the checksum, then sum nibbles
+    del vl["CR_VSM_ChkSum"]
+    recompute_packer = CANPacker("hyundai_can_generated")
+    dat = recompute_packer.make_can_msg("SCC12", 0, vl)[1]
+    expected_checksum = 0x10 - sum(sum(divmod(i, 16)) for i in dat) % 0x10
+
+    assert transmitted_checksum == expected_checksum
+
   def test_no_fca11_when_escc(self):
     CP = _get_params(with_escc=True)
     CP.flags |= HyundaiFlags.USE_FCA.value
