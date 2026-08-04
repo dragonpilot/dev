@@ -63,3 +63,34 @@ class ESCC:
 
   def get_parser(self) -> CANParser:
     return CANParser("hyundai_escc", [("ESCC", 50)], 0)
+
+
+def enable_radar_tracks(can_recv, can_send, bus=0, addr=0x7d0, timeout=0.1, retry=2) -> bool:
+  """dp - reconfigure the Mando SCC radar (UDS 0x2E on data id 0x0142) to output radar
+  track points 0x500-0x51F on bus 1. Persistent across drives: the first ESCC drive uses
+  the single-lead fallback, later drives fingerprint 0x500 and use full tracks."""
+  from opendbc.car import uds
+  from opendbc.car.carlog import carlog
+  from opendbc.car.isotp_parallel_query import IsoTpParallelQuery
+
+  DIAG_REQUEST = bytes([uds.SERVICE_TYPE.DIAGNOSTIC_SESSION_CONTROL, 0x07])
+  DIAG_RESPONSE = bytes([uds.SERVICE_TYPE.DIAGNOSTIC_SESSION_CONTROL + 0x40, 0x07])
+  WRITE_REQUEST = bytes([uds.SERVICE_TYPE.WRITE_DATA_BY_IDENTIFIER])
+  WRITE_RESPONSE = bytes([uds.SERVICE_TYPE.WRITE_DATA_BY_IDENTIFIER + 0x40])
+  CONFIG_DATA_ID = bytes([0x01, 0x42])
+  TRACKS_ENABLED = bytes([0x00, 0x00, 0x00, 0x01, 0x00, 0x01])
+
+  for i in range(retry):
+    try:
+      query = IsoTpParallelQuery(can_send, can_recv, bus, [addr], [DIAG_REQUEST], [DIAG_RESPONSE])
+      for _ in query.get_data(timeout):
+        query = IsoTpParallelQuery(can_send, can_recv, bus, [addr],
+                                   [WRITE_REQUEST + CONFIG_DATA_ID + TRACKS_ENABLED], [WRITE_RESPONSE])
+        query.get_data(0)
+        carlog.warning("ESCC: radar tracks enabled")
+        return True
+    except Exception as e:
+      carlog.exception(f"ESCC: radar tracks exception: {e}")
+    carlog.warning(f"ESCC: radar tracks retry ({i + 1}) ...")
+  carlog.warning("ESCC: radar tracks failed")
+  return False
