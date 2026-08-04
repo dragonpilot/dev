@@ -129,3 +129,70 @@ class TestEsccDetection:
     fingerprint[0][ESCC.MSG_ID] = 8
     CP = CarInterface.get_params(CAR.HYUNDAI_IONIQ_5, fingerprint, [], alpha_long=True, is_release=False, docs=False)
     assert not (CP.flags & HyundaiFlags.ESCC.value)
+
+
+from opendbc.car import Bus
+from opendbc.car.hyundai.carstate import CarState
+from opendbc.car.hyundai.escc import EsccBus
+
+
+def _feed(parser, packer, name, values, bus=0):
+  # touch vl[name] once first: this CANParser only starts tracking a message's
+  # MessageState the first time it's accessed (or if passed in the constructor's
+  # messages list); Bus.pt's parser is built with an empty messages list, so
+  # without this a single update() would silently drop the frame
+  parser.vl[name]
+  msg = packer.make_can_msg(name, bus, values)
+  parser.update([0, [msg]])
+
+
+class TestEsccCarState:
+  def _setup(self, with_escc=True, use_fca=False):
+    CP = _get_params(with_escc=with_escc)
+    if use_fca:
+      CP.flags |= HyundaiFlags.USE_FCA.value
+    else:
+      CP.flags &= ~HyundaiFlags.USE_FCA.value
+    cs = CarState(CP)
+    parsers = cs.get_can_parsers(CP)
+    return CP, cs, parsers
+
+  def test_escc_parser_registered(self):
+    _, _, parsers = self._setup(with_escc=True)
+    assert EsccBus.escc in parsers
+
+  def test_no_escc_no_parser(self):
+    _, _, parsers = self._setup(with_escc=False)
+    assert EsccBus.escc not in parsers
+
+  def test_mirror_and_events_non_fca(self):
+    _, cs, parsers = self._setup(use_fca=False)
+    packer = CANPacker("hyundai_escc")
+    # AEB braking: warning + decel command active
+    _feed(parsers[EsccBus.escc], packer, "ESCC", {
+      "AEB_CmdAct": 1, "CF_VSM_Warn_SCC12": 2, "CF_VSM_DecCmdAct_SCC12": 1, "CR_VSM_DecCmd_SCC12": 0.98,
+    })
+    ret = cs.update(parsers)
+    assert ret.stockAeb
+    assert not ret.stockFcw
+    assert cs.escc.cmd_act == 1
+    assert cs.escc.aeb_warning == 2
+    assert cs.escc.aeb_dec_cmd_act == 1
+    assert abs(cs.escc.aeb_dec_cmd - 0.98) < 0.011
+
+  def test_fcw_only_non_fca(self):
+    _, cs, parsers = self._setup(use_fca=False)
+    packer = CANPacker("hyundai_escc")
+    _feed(parsers[EsccBus.escc], packer, "ESCC", {"CF_VSM_Warn_SCC12": 2})
+    ret = cs.update(parsers)
+    assert ret.stockFcw
+    assert not ret.stockAeb
+
+  def test_fca_car_reads_fca11_not_mirror(self):
+    CP, cs, parsers = self._setup(use_fca=True)
+    pt_packer = CANPacker("hyundai_can_generated")
+    _feed(parsers[Bus.pt], pt_packer, "FCA11", {"CF_VSM_Warn": 2, "CF_VSM_DecCmdAct": 1, "FCA_CmdAct": 1})
+    ret = cs.update(parsers)
+    assert ret.stockAeb
+    # mirror fields untouched on FCA cars - AEB actuates via pass-through FCA11
+    assert cs.escc.cmd_act == 0 and cs.escc.aeb_warning == 0
