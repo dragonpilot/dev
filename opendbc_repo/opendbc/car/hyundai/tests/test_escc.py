@@ -17,7 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ESCC module tests.
 """
-from opendbc.can import CANPacker
+from opendbc.can import CANPacker, CANParser
 from opendbc.car.hyundai.escc import ESCC, EsccBus
 
 # HyundaiFlags.ESCC lands in Task 2; the module must not depend on values.py load order,
@@ -196,3 +196,57 @@ class TestEsccCarState:
     assert ret.stockAeb
     # mirror fields untouched on FCA cars - AEB actuates via pass-through FCA11
     assert cs.escc.cmd_act == 0 and cs.escc.aeb_warning == 0
+
+
+from types import SimpleNamespace
+from opendbc.car.hyundai import hyundaican
+
+
+def _acc_commands(CP, escc):
+  packer = CANPacker("hyundai_can_generated")
+  hud_control = SimpleNamespace(leadDistanceBars=2, leadVisible=False)
+  return hyundaican.create_acc_commands(packer, True, -1.0, 1.0, 0, hud_control,
+                                        50, False, False,
+                                        bool(CP.flags & HyundaiFlags.USE_FCA.value), CP, escc=escc)
+
+
+FCA11_ADDR, FCA12_ADDR, SCC12_ADDR = 0x38D, 0x483, 0x421
+
+
+class TestEsccTx:
+  def test_scc12_carries_mirror(self):
+    CP = _get_params(with_escc=True)
+    escc = ESCC(CP.flags)
+    escc.cmd_act, escc.aeb_warning, escc.aeb_dec_cmd_act, escc.aeb_dec_cmd = 1, 2, 1, 0.98
+    cmds = _acc_commands(CP, escc)
+    # unpack the SCC12 we would send and check the AEB signals survived
+    parser = CANParser("hyundai_can_generated", [("SCC12", 50)], 0)
+    scc12 = next(m for m in cmds if m[0] == SCC12_ADDR)
+    parser.update([0, [scc12]])
+    vl = parser.vl["SCC12"]
+    assert vl["AEB_CmdAct"] == 1
+    assert vl["CF_VSM_Warn"] == 2
+    assert vl["CF_VSM_DecCmdAct"] == 1
+    assert abs(vl["CR_VSM_DecCmd"] - 0.98) < 0.011
+    assert vl["AEB_Status"] == 2
+
+  def test_no_fca11_when_escc(self):
+    CP = _get_params(with_escc=True)
+    CP.flags |= HyundaiFlags.USE_FCA.value
+    cmds = _acc_commands(CP, ESCC(CP.flags))
+    assert not any(m[0] == FCA11_ADDR for m in cmds)
+
+  def test_no_fca12_when_escc(self):
+    CP = _get_params(with_escc=True)
+    packer = CANPacker("hyundai_can_generated")
+    cmds = hyundaican.create_acc_opt(packer, CP, escc=ESCC(CP.flags))
+    assert not any(m[0] == FCA12_ADDR for m in cmds)
+
+  def test_byte_identical_without_escc(self):
+    # regression guard: escc=None and escc-disabled must not change output at all
+    CP = _get_params(with_escc=False)
+    CP.flags |= HyundaiFlags.USE_FCA.value
+    baseline = _acc_commands(CP, None)
+    disabled = _acc_commands(CP, ESCC(CP.flags))
+    assert baseline == disabled
+    assert any(m[0] == FCA11_ADDR for m in baseline)  # FCA11 still sent without ESCC
