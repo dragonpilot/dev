@@ -149,6 +149,11 @@ class HyundaiFlags(IntFlag):
 
   HAS_BSM = 2 ** 27  # blind spot monitoring
 
+  # dp - ESCC radar interceptor present (0x2AB on bus 0); stock radar + AEB stay alive
+  ESCC = 2 ** 28
+  # dp - ESCC without fingerprinted radar tracks: radar interface uses the single lead in 0x2AB
+  ESCC_LEAD = 2 ** 29
+
 
 @dataclass
 class HyundaiCarDocs(CarDocs):

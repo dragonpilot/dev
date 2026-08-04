@@ -1,0 +1,65 @@
+"""
+Copyright (c) 2026, Rick Lan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, and/or sublicense,
+for non-commercial purposes only, subject to the following conditions:
+
+- The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+- Commercial use (e.g. use in a product, service, or activity intended to
+  generate revenue) is prohibited without explicit written permission from
+  the copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+ESCC radar interceptor module.
+"""
+from enum import StrEnum, auto
+
+from opendbc.can import CANParser
+
+
+class EsccBus(StrEnum):
+  """dp - a get_can_parsers key names a parser, not a bus. This parser reads bus 0, the
+  same bus as Bus.pt; only its DBC differs, so it needs a key of its own but no entry in
+  upstream's Bus enum. Owning it here keeps this feature out of opendbc/car/__init__.py."""
+  escc = auto()
+
+
+class ESCC:
+  """The ESCC interceptor PCB blocks the stock radar's SCC11-SCC14, re-broadcasts the
+  radar's AEB state and lead object on 0x2AB, and passes FCA11/FCA12 through untouched.
+  Non-USE_FCA cars actuate AEB through SCC12 - which openpilot transmits while engaged -
+  so the radar's live AEB signals must be spliced back into our SCC12 (update_scc12)."""
+
+  MSG_ID = 0x2AB
+
+  def __init__(self, flags: int):
+    # imported here rather than at the top to avoid a circular import with values.py
+    from opendbc.car.hyundai.values import HyundaiFlags
+    self.enabled = bool(flags & HyundaiFlags.ESCC.value)
+    self.cmd_act = 0          # AEB_CmdAct
+    self.aeb_warning = 0      # CF_VSM_Warn_SCC12
+    self.aeb_dec_cmd_act = 0  # CF_VSM_DecCmdAct_SCC12
+    self.aeb_dec_cmd = 0      # CR_VSM_DecCmd_SCC12
+
+  def update_states(self, cp_escc: CANParser) -> None:
+    vl = cp_escc.vl["ESCC"]
+    self.cmd_act = vl["AEB_CmdAct"]
+    self.aeb_warning = vl["CF_VSM_Warn_SCC12"]
+    self.aeb_dec_cmd_act = vl["CF_VSM_DecCmdAct_SCC12"]
+    self.aeb_dec_cmd = vl["CR_VSM_DecCmd_SCC12"]
+
+  def update_scc12(self, values: dict) -> None:
+    values["AEB_CmdAct"] = self.cmd_act
+    values["CF_VSM_Warn"] = self.aeb_warning
+    values["CF_VSM_DecCmdAct"] = self.aeb_dec_cmd_act
+    values["CR_VSM_DecCmd"] = self.aeb_dec_cmd
+    # the radar's own AEB is active, tell the dash so
+    values["AEB_Status"] = 2
+
+  def get_parser(self) -> CANParser:
+    return CANParser("hyundai_escc", [("ESCC", 50)], 0)
