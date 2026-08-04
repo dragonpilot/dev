@@ -280,3 +280,28 @@ class TestEsccTx:
     disabled = _acc_commands(CP, ESCC(CP.flags))
     assert baseline == disabled
     assert any(m[0] == FCA11_ADDR for m in baseline)  # FCA11 still sent without ESCC
+
+
+from unittest import mock
+
+
+class TestEsccInit:
+  def test_radar_not_disabled_with_escc(self):
+    CP = _get_params(with_escc=True)
+    with mock.patch("opendbc.car.hyundai.interface.disable_ecu") as m_disable, \
+         mock.patch("opendbc.car.hyundai.escc.enable_radar_tracks") as m_tracks:
+      CarInterface.init(CP, mock.MagicMock(), mock.MagicMock())
+      m_disable.assert_not_called()
+
+  def test_radar_disabled_without_escc(self):
+    CP = _get_params(with_escc=False)
+    with mock.patch("opendbc.car.hyundai.interface.disable_ecu") as m_disable:
+      CarInterface.init(CP, mock.MagicMock(), mock.MagicMock())
+      m_disable.assert_called_once()
+
+  def test_radar_tracks_enabled_on_mando_escc(self):
+    CP = _get_params(with_escc=True)
+    assert CP.flags & HyundaiFlags.MANDO_RADAR.value  # SONATA is Mando
+    with mock.patch("opendbc.car.hyundai.escc.enable_radar_tracks") as m_tracks:
+      CarInterface.init(CP, mock.MagicMock(), mock.MagicMock())
+      m_tracks.assert_called_once()
