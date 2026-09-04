@@ -31,7 +31,7 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).parent
 SETTINGS_DIR = SCRIPT_DIR / "dragonpilot" / "settings"
-PARAMS_KEYS_H = SCRIPT_DIR / "common" / "params_keys.h"
+PARAMS_KEYS_H = SCRIPT_DIR / "openpilot" / "common" / "params_keys.h"
 
 # Keep in sync with common/params.h (enum ParamKeyType / enum ParamKeyFlag).
 VALID_PARAM_TYPES = {"STRING", "BOOL", "INT", "FLOAT", "TIME", "JSON", "BYTES"}
