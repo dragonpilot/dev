@@ -20,7 +20,7 @@ import atexit
 import os
 import time
 import numpy as np
-from cereal import car
+from opendbc.car.structs import car
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.swaglog import cloudlog
 
