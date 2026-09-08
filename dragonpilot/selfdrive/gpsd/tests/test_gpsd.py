@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from cereal import custom
+from openpilot.cereal import custom
 from dragonpilot.selfdrive.gpsd.gpsd import GPSKalman, LiveGPS, wrap_angle
 
 M_PER_DEG_LAT = 111_320.0

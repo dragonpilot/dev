@@ -26,7 +26,7 @@ GPS Location Service - GPS + livePose fusion with Kalman filter.
 - Bearing: livePose yaw + GPS-calibrated offset (with slow drift correction)
 """
 import numpy as np
-from cereal import messaging, custom
+from openpilot.cereal import messaging, custom
 
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
