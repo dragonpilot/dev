@@ -121,7 +121,7 @@ class ModelRenderer(Widget):
       self._transform_dirty = False
 
     # dp - draw live tracks before everything
-    if ui_state.dp_ui_lead in [DpUiLeadMode.radar, DpUiLeadMode.all] and sm.valid['liveTracks']:
+    if ui_state.dp_ui_lead in [DpUiLeadMode.radar, DpUiLeadMode.all] and sm.valid['radarTracks']:
       self._draw_live_tracks(sm)
 
     # Draw elements
@@ -432,7 +432,7 @@ class ModelRenderer(Widget):
 
   def _draw_live_tracks(self, sm):
     font = gui_app.font(FontWeight.NORMAL)
-    live_tracks = sm['liveTracks']
+    live_tracks = sm['radarTracks']
     font_size = 40
     line_height = 40
 

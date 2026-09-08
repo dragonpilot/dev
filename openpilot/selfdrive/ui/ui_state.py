@@ -77,7 +77,7 @@ class UIState:
         "vehicleParameters",
         "testJoystick",
         "rawAudioData",
-        "liveTracks", # dp - for dp_ui_lead
+        "radarTracks", # dp - for dp_ui_lead
       ]
     )
 
