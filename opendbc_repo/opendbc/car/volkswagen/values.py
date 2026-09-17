@@ -231,7 +231,7 @@ class VolkswagenFlags(IntFlag):
   MEB = 16
   MEB_GEN2 = 128
 
-  AVOID_EPS_LOCKOUT = 2 ** 10
+  AVOID_EPS_LOCKOUT = 2 ** 11
 
 @dataclass
 class VolkswagenMLBPlatformConfig(PlatformConfig):
