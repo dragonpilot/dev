@@ -102,9 +102,10 @@ class CarInterface(CarInterfaceBase):
       if alpha_long:
         ret.flags |= ToyotaFlags.DISABLE_RADAR.value
 
-      # RADAR_ACC_CAR = CHR TSS2 / RAV4 TSS2
-      # NO_DSU_CAR = CAMRY / CHR
-      if 0x2FF in fingerprint[0] or 0x2AA in fingerprint[0]:
+      # radar-filter is only fitted to radar-ACC cars (e.g. CHR/RAV4 TSS2). Gate on the
+      # flag so this cannot also fire for a smartDSU, which is detected on 0x2FF too and
+      # guards on `not (RADAR_ACC | NO_DSU)` - the two are mutually exclusive by design.
+      if (ret.flags & ToyotaFlags.RADAR_ACC) and (0x2FF in fingerprint[0] or 0x2AA in fingerprint[0]):
         print("----------------------------------------------")
         print("dragonpilot: RADAR_FILTER detected!")
         print("----------------------------------------------")
