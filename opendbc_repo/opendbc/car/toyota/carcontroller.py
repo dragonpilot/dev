@@ -41,7 +41,7 @@ LOCK_UNLOCK_CAN_ID = 0x750
 UNLOCK_CMD = b'\x40\x05\x30\x11\x00\x40\x00\x00'
 LOCK_CMD = b'\x40\x05\x30\x11\x00\x80\x00\x00'
 
-from cereal import car
+from opendbc.car.structs import car
 PARK = car.CarState.GearShifter.park
 DRIVE = car.CarState.GearShifter.drive
 
