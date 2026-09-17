@@ -231,7 +231,7 @@ class VolkswagenFlags(IntFlag):
   MEB = 16
   MEB_GEN2 = 128
 
-  A0SnG = 2 ** 10
+  A0SnG = 2 ** 8
 
 @dataclass
 class VolkswagenMLBPlatformConfig(PlatformConfig):
