@@ -472,6 +472,12 @@ def main(demo=False):
       r_lane_change_prob = desire_state[log.Desire.laneChangeRight]
       lane_change_prob = l_lane_change_prob + r_lane_change_prob
       RED.update(modelv2_send.modelV2.roadEdgeStds, modelv2_send.modelV2.laneLineProbs)
+      # dp - new_message() defaults valid=False and modelExt has no fill_* helper to set
+      # it (fill_model_msg/fill_driving_model_data/fill_pose_msg each set their own), so
+      # it stayed invalid forever -> selfdrived's all_checks() failed -> commIssue every
+      # frame, which blocks engagement. Track modelV2: modelExt is derived from its
+      # roadEdgeStds/laneLineProbs, same as fill_driving_model_data does.
+      model_ext_send.valid = modelv2_send.valid
       model_ext_send.modelExt.leftEdgeDetected = RED.left_edge_detected
       model_ext_send.modelExt.rightEdgeDetected = RED.right_edge_detected
       DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, RED.left_edge_detected, RED.right_edge_detected)
