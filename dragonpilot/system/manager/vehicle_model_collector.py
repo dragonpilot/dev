@@ -2,7 +2,8 @@
 Copyright (c) 2025 Rick Lan
 
 This software is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0).
-You are free to share and adapt this work for non-commercial purposes, provided you give appropriate credit and distribute any modifications under the same license.
+You are free to share and adapt this work for non-commercial purposes, provided you give appropriate
+credit and distribute any modifications under the same license.
 
 To view a copy of this license, visit:
 http://creativecommons.org/licenses/by-nc-sa/4.0/
