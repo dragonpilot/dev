@@ -821,3 +821,430 @@ msgstr ""
 msgid "Reboot Device"
 msgstr ""
 
+
+#: openpilot/selfdrive/ui/mici
+msgid "use metric units"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "lane departure warnings"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "always-on driver monitor"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "record & upload driver camera"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "record & upload mic audio"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "network usage"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "apn settings"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "enter APN..."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "enter password..."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "enter GitHub username..."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Not set"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Loading..."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "lateral maneuver mode"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "alpha longitudinal"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "enabling alpha longitudinal"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "scroll to continue"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "WARNING: alpha longitudinal control may disable Automatic Emergency Braking (AEB)"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "On this car, openpilot defaults to the stock system's built-in ACC."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Enabling this will switch to openpilot longitudinal control."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Using Experimental mode is recommended with openpilot longitudinal control alpha."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Please connect to Wi-Fi to fetch your key."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "device ID"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "paired"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "subscribed"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "upgrade to prime"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "update openpilot"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "update now"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "updater failed\nto respond"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "failed to update"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "download update"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "up to date"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "uninstall openpilot"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "regulatory info"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "driver\ncamera preview"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "review\ntraining guide"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "terms &\nconditions"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "slide to\nreset"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "slide to\nuninstall"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "slide to forget"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Disengage to reset"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "starting..."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "tethering"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "connected"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "not in range"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "unsupported"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "searching for networks"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "pair with comma connect"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Language"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Restart the device to apply the selected language to all settings."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "openpilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Frequently Asked Questions"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Does it matter how or where I drive?"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Nope, just drive as you normally would."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Do all of my segments get pulled in Firehose Mode?"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "No, we selectively pull a subset of your segments."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "What's a good USB-C adapter?"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Any fast phone or laptop charger should be fine."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Does it matter which software I run?"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "ACTIVE"
+msgstr ""
+
+
+#: openpilot/selfdrive/ui/mici
+msgid "INACTIVE: connect to an unmetered network"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py:16
+msgid "driving personality"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py:17
+msgid "experimental mode"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py:23
+msgid "enable openpilot"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/developer.py:16
+msgid ""
+"enable alpha\n"
+"longitudinal"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/developer.py:66
+msgid "SSH keys"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/developer.py:73
+msgid "joystick debug mode"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/developer.py:76
+msgid "longitudinal maneuver mode"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/developer.py:85
+msgid "ui debug mode"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:107
+msgid "serial"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:148
+msgid "pair"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:149
+msgid "connect.comma.ai"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:159
+msgid "Please connect to Wi-Fi to complete initial pairing."
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:191
+msgid "Please connect to Wi-Fi to update."
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/device.py:161
+msgid "Device must be registered with the comma.ai backend to pair."
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py:31
+msgid "enable tethering"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py:46
+msgid "tethering password"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py:69
+msgid "enable roaming"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py:72
+msgid "edit"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py:76
+msgid "cellular metered"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/wifi_ui.py:229
+msgid "wrong password"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/wifi_ui.py:229
+msgid "connect"
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/wifi_ui.py:217
+msgid "forgetting..."
+msgstr ""
+
+
+#: selfdrive/ui/mici/layouts/settings/network/wifi_ui.py:219
+msgid "connecting..."
+msgstr ""
+

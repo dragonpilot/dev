@@ -201,10 +201,6 @@ msgstr "以 km/h 显示速度（非 mph）。"
 msgid "Dongle ID"
 msgstr "设备 ID"
 
-#: openpilot/selfdrive/ui/layouts/settings/software.py
-msgid "Download"
-msgstr "下载"
-
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Driver Camera"
 msgstr "车内摄像头"
@@ -285,10 +281,6 @@ msgstr "输入密码"
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "Enter your GitHub username"
 msgstr "输入您的 GitHub 用户名"
-
-#: system/ui/widgets/list_view.py
-msgid "Error"
-msgstr "错误"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Experimental Mode"
@@ -432,10 +424,6 @@ msgstr "PRIME 功能："
 msgid "Pair Device"
 msgstr "配对设备"
 
-#: openpilot/selfdrive/ui/widgets/setup.py
-msgid "Pair device"
-msgstr "配对设备"
-
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Pair your device to your comma account"
 msgstr "将设备配对到您的 comma 账号"
@@ -526,10 +514,6 @@ msgid "Request timed out"
 msgstr "请求超时"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
-msgid "Reset"
-msgstr "重置"
-
-#: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Reset Calibration"
 msgstr "重置校准"
 
@@ -552,10 +536,6 @@ msgstr "SSH 密钥"
 #: system/ui/widgets/network.py
 msgid "Scanning Wi-Fi networks..."
 msgstr "正在扫描 Wi‑Fi 网络…"
-
-#: system/ui/widgets/option_dialog.py
-msgid "Select"
-msgstr "选择"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Select a branch"
@@ -616,10 +596,6 @@ msgstr "卸载"
 #: openpilot/selfdrive/ui/layouts/home.py
 msgid "UPDATE"
 msgstr "更新"
-
-#: openpilot/selfdrive/ui/layouts/settings/software.py
-msgid "Uninstall"
-msgstr "卸载"
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "Unknown"
@@ -769,6 +745,283 @@ msgstr "右"
 msgid "unmetered"
 msgstr "不限流量"
 
+msgid "use metric units"
+msgstr "使用公制单位"
+
+msgid "lane departure warnings"
+msgstr "车道偏离提醒"
+
+msgid "always-on driver monitor"
+msgstr "始终启用驾驶员监控"
+
+msgid "record & upload driver camera"
+msgstr "录制并上传驾驶员摄像头"
+
+msgid "record & upload mic audio"
+msgstr "录制并上传麦克风音频"
+
+msgid "network usage"
+msgstr "网络流量类型"
+
+msgid "apn settings"
+msgstr "APN 设置"
+
+msgid "enter APN..."
+msgstr "输入 APN…"
+
+msgid "enter password..."
+msgstr "输入密码…"
+
+msgid "enter GitHub username..."
+msgstr "输入 GitHub 用户名…"
+
+msgid "Not set"
+msgstr "未设置"
+
+msgid "Loading..."
+msgstr "正在加载…"
+
+msgid "lateral maneuver mode"
+msgstr "横向操作模式"
+
+msgid "alpha longitudinal"
+msgstr "Alpha 纵向控制"
+
+msgid "enabling alpha longitudinal"
+msgstr "启用 Alpha 纵向控制"
+
+msgid "scroll to continue"
+msgstr "向下滚动以继续"
+
+msgid "WARNING: alpha longitudinal control may disable Automatic Emergency Braking (AEB)"
+msgstr "警告：Alpha 纵向控制可能会禁用自动紧急制动（AEB）。"
+
+msgid "On this car, openpilot defaults to the stock system's built-in ACC."
+msgstr "此车型默认使用原厂系统内置的自适应巡航控制（ACC）。"
+
+msgid "Enabling this will switch to openpilot longitudinal control."
+msgstr "启用后将切换为 openpilot 纵向控制。"
+
+msgid "Using Experimental mode is recommended with openpilot longitudinal control alpha."
+msgstr "使用 openpilot Alpha 纵向控制时，建议同时启用实验模式。"
+
+msgid "Please connect to Wi-Fi to fetch your key."
+msgstr "请连接 Wi‑Fi 以获取密钥。"
+
+msgid "device ID"
+msgstr "设备 ID"
+
+msgid "paired"
+msgstr "已配对"
+
+msgid "subscribed"
+msgstr "已订阅"
+
+msgid "upgrade to prime"
+msgstr "升级至 Prime"
+
+msgid "update openpilot"
+msgstr "更新 openpilot"
+
+msgid "update now"
+msgstr "立即更新"
+
+msgid "updater failed\nto respond"
+msgstr "更新程序无响应"
+
+msgid "failed to update"
+msgstr "更新失败"
+
+msgid "download update"
+msgstr "下载更新"
+
+msgid "up to date"
+msgstr "已是最新版本"
+
+msgid "uninstall openpilot"
+msgstr "卸载 openpilot"
+
+msgid "regulatory info"
+msgstr "法规信息"
+
+msgid "driver\ncamera preview"
+msgstr "驾驶员摄像头\n预览"
+
+msgid "review\ntraining guide"
+msgstr "查看\n使用指南"
+
+msgid "terms &\nconditions"
+msgstr "条款与\n条件"
+
+msgid "slide to\nreset"
+msgstr "滑动以\n重置"
+
+msgid "slide to\nuninstall"
+msgstr "滑动以\n卸载"
+
+msgid "slide to forget"
+msgstr "滑动以删除网络"
+
+msgid "Disengage to reset"
+msgstr "请先退出驾驶状态再重置"
+
+msgid "starting..."
+msgstr "正在启动…"
+
+msgid "tethering"
+msgstr "网络共享中"
+
+msgid "connected"
+msgstr "已连接"
+
+msgid "not in range"
+msgstr "不在信号范围内"
+
+msgid "unsupported"
+msgstr "不支持"
+
+msgid "searching for networks"
+msgstr "正在搜索网络"
+
+msgid "pair with comma connect"
+msgstr "使用 comma connect 配对"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Restart the device to apply the selected language to all settings."
+msgstr "请重启设备，使所选语言应用到全部设置。"
+
+msgid "Firehose Mode"
+msgstr "数据上传模式"
+
+msgid "openpilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr "openpilot 通过观察驾驶员（包括您）的驾驶行为来学习驾驶。\n\n数据上传模式可帮助您尽可能多地上传训练数据，从而改进 openpilot 的驾驶模型。数据越多，模型越大，实验模式的表现也会更好。"
+
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr "为获得最佳效果，请每周将设备带回室内，连接可靠的 USB-C 电源适配器和 Wi-Fi。\n\n连接手机热点或不限流量的 SIM 卡时，驾驶期间也可以使用数据上传模式。"
+
+msgid "Frequently Asked Questions"
+msgstr "常见问题"
+
+msgid "Does it matter how or where I drive?"
+msgstr "驾驶方式或地点有要求吗？"
+
+msgid "Nope, just drive as you normally would."
+msgstr "没有，按平时的方式驾驶即可。"
+
+msgid "Do all of my segments get pulled in Firehose Mode?"
+msgstr "数据上传模式会收集我的所有驾驶片段吗？"
+
+msgid "No, we selectively pull a subset of your segments."
+msgstr "不会，系统只会选择其中一部分驾驶片段。"
+
+msgid "What's a good USB-C adapter?"
+msgstr "什么样的 USB-C 电源适配器比较合适？"
+
+msgid "Any fast phone or laptop charger should be fine."
+msgstr "支持快速充电的手机或笔记本电脑充电器通常都可以。"
+
+msgid "Does it matter which software I run?"
+msgstr "使用哪个软件版本有影响吗？"
+
+msgid "Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr "有影响，只有上游 openpilot 及特定分支可用于训练。"
+
+msgid "ACTIVE"
+msgstr "已启用"
+
+msgid "INACTIVE: connect to an unmetered network"
+msgstr "未启用：请连接不限流量的网络"
+
+msgid "driving personality"
+msgstr "驾驶风格"
+
+msgid "experimental mode"
+msgstr "实验模式"
+
+msgid "enable openpilot"
+msgstr "启用 openpilot"
+
+msgid "enable alpha\nlongitudinal"
+msgstr "启用 Alpha\n纵向控制"
+
+msgid "SSH keys"
+msgstr "SSH 密钥"
+
+msgid "joystick debug mode"
+msgstr "摇杆调试模式"
+
+msgid "longitudinal maneuver mode"
+msgstr "纵向操作模式"
+
+msgid "ui debug mode"
+msgstr "界面调试模式"
+
+msgid "serial"
+msgstr "序列号"
+
+msgid "pair"
+msgstr "配对"
+
+msgid "connect.comma.ai"
+msgstr "connect.comma.ai"
+
+msgid "Please connect to Wi-Fi to complete initial pairing."
+msgstr "请连接 Wi-Fi 以完成初始配对。"
+
+msgid "Please connect to Wi-Fi to update."
+msgstr "请连接 Wi-Fi 以更新。"
+
+msgid "Device must be registered with the comma.ai backend to pair."
+msgstr "设备必须先在 comma.ai 服务端注册才能配对。"
+
+msgid "enable tethering"
+msgstr "启用网络共享"
+
+msgid "tethering password"
+msgstr "网络共享密码"
+
+msgid "enable roaming"
+msgstr "启用漫游"
+
+msgid "edit"
+msgstr "编辑"
+
+msgid "cellular metered"
+msgstr "蜂窝网络按流量计费"
+
+msgid "wrong password"
+msgstr "密码错误"
+
+msgid "connect"
+msgstr "连接"
+
+msgid "forgetting..."
+msgstr "正在删除…"
+
+msgid "connecting..."
+msgstr "正在连接…"
+
+# Restore title-case catalog entries retained by the upstream template.
+msgid "Download"
+msgstr "下载"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Pair device"
+msgstr "配对设备"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Select"
+msgstr "选择"
+
+msgid "Uninstall"
+msgstr "卸载"
+
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "up"
 msgstr "上"
@@ -823,3 +1076,26 @@ msgstr "✓ 已订阅"
 msgid "🔥 Firehose Mode 🔥"
 msgstr "🔥 Firehose 模式 🔥"
 
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Download"
+msgstr "下载"
+
+#: system/ui/widgets/list_view.py
+msgid "Error"
+msgstr "错误"
+
+#: openpilot/selfdrive/ui/widgets/setup.py
+msgid "Pair device"
+msgstr "配对设备"
+
+#: openpilot/selfdrive/ui/layouts/settings/device.py
+msgid "Reset"
+msgstr "重置"
+
+#: system/ui/widgets/option_dialog.py
+msgid "Select"
+msgstr "选择"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Uninstall"
+msgstr "卸载"

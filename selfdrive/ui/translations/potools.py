@@ -214,15 +214,50 @@ def extract_strings(files: list[str], basedir: str) -> list[POEntry]:
         continue
 
       if name not in ('tr', 'trn', 'tr_noop'):
+        # Mici widgets translate their user-facing constructor and state text
+        # at the widget boundary. Extract those literals so the PO template
+        # stays complete even though the tr() call is centralized there.
+        ui_text_calls = {
+          'BigButton': (0, 1), 'BigToggle': (0, 1), 'GreyBigButton': (0, 1),
+          'BigMultiToggle': (0,), 'BigMultiParamToggle': (0,), 'BigParamControl': (0,),
+          'BigInputDialog': (0,), 'BigDialog': (0, 1), 'BigConfirmationDialog': (0,),
+          'BigConfirmationCircleButton': (0,), 'UnifiedLabel': (0,),
+          'set_text': (0,), 'set_value': (0,),
+        }
+        if name not in ui_text_calls or '/mici/' not in filepath.replace('\\', '/'):
+          continue
+
+        def collect_text_literals(expr):
+          if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+            yield expr.value
+          elif isinstance(expr, (ast.IfExp, ast.List, ast.Tuple)):
+            children = (expr.body, expr.orelse) if isinstance(expr, ast.IfExp) else expr.elts
+            for child in children:
+              yield from collect_text_literals(child)
+
+        for arg_idx in ui_text_calls[name]:
+          if arg_idx < len(node.args):
+            for msgid in collect_text_literals(node.args[arg_idx]):
+              if msgid and msgid not in seen:
+                seen[msgid] = POEntry(msgid=msgid, source_refs=[f'{filepath}:{node.lineno}'])
+              elif msgid and f'{filepath}:{node.lineno}' not in seen[msgid].source_refs:
+                seen[msgid].source_refs.append(f'{filepath}:{node.lineno}')
         continue
 
       ref = f'{filepath}:{node.lineno}'
       is_flagged = name in ('tr', 'trn')
 
+      def static_string(expr):
+        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+          return expr.value
+        if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+          left, right = static_string(expr.left), static_string(expr.right)
+          return left + right if left is not None and right is not None else None
+        return None
+
       if name in ('tr', 'tr_noop'):
-        if not node.args or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
+        if not node.args or (msgid := static_string(node.args[0])) is None:
           continue
-        msgid = node.args[0].value
         if msgid in seen:
           if ref not in seen[msgid].source_refs:
             seen[msgid].source_refs.append(ref)
