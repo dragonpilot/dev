@@ -7,6 +7,10 @@ from openpilot.selfdrive.ui.mici.layouts.settings.device import DeviceLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.developer import DeveloperLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.firehose import FirehoseLayout
 from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.multilang import multilang, tr
+from openpilot.system.ui.widgets import DialogResult
+from openpilot.system.ui.widgets.option_dialog import MultiOptionDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog
 
 
 class SettingsBigButton(BigButton):
@@ -39,6 +43,9 @@ class SettingsLayout(NavScroller):
     firehose_btn = SettingsBigButton("firehose", "", gui_app.texture("icons_mici/settings/firehose.png", 52, 62))
     firehose_btn.set_click_callback(lambda: gui_app.push_widget(firehose_panel))
 
+    language_btn = SettingsBigButton(tr("Language"))
+    language_btn.set_click_callback(self._show_language_dialog)
+
     self._scroller.add_widgets([
       toggles_btn,
       network_btn,
@@ -47,6 +54,17 @@ class SettingsLayout(NavScroller):
       #BigDialogButton("manual", "", "icons_mici/settings/manual_icon.png", "Check out the mici user\nmanual at comma.ai/setup"),
       firehose_btn,
       developer_btn,
+      language_btn,
     ])
 
     self._font_medium = gui_app.font(FontWeight.MEDIUM)
+
+  def _show_language_dialog(self):
+    def handle_selection(result: DialogResult):
+      if result == DialogResult.CONFIRM and dialog.selection:
+        multilang.change_language(multilang.languages[dialog.selection])
+        gui_app.push_widget(BigDialog("", tr("Restart the device to apply the selected language to all settings.")))
+
+    dialog = MultiOptionDialog(tr("Select a language"), multilang.languages, multilang.codes[multilang.language],
+                               option_font_weight=FontWeight.UNIFONT, callback=handle_selection)
+    gui_app.push_widget(dialog)
