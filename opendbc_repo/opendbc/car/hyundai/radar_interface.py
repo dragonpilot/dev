@@ -46,12 +46,9 @@ class RadarInterface(RadarInterfaceBase):
           self.pts[0] = structs.RadarData.RadarPoint()
           self.pts[0].trackId = self.track_id
           self.track_id += 1
-        self.pts[0].measured = True
         self.pts[0].dRel = msg["ACC_ObjDist"]
         self.pts[0].yRel = -msg["ACC_ObjLatPos"]
         self.pts[0].vRel = msg["ACC_ObjRelSpd"]
-        self.pts[0].aRel = float("nan")
-        self.pts[0].yvRel = float("nan")
       else:
         self.pts.pop(0, None)
       ret.points = list(self.pts.values())
