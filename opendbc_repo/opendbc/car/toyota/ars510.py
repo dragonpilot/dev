@@ -1,6 +1,6 @@
 # Ported from ARS510 radar for openpilot, https://github.com/ds-sebastian/ars510-radar
 # (upstream/ars510_acc_target.py and upstream/toyota_tss2_ars510.dbc), by Seb (@ds-sebastian),
-# adapted for dragonpilot. The original licence applies to this file and toyota_ars510.dbc:
+# adapted for dragonpilot. The original licence applies to this file and toyota_tss2_ars510.dbc:
 #
 # MIT License
 #
@@ -33,12 +33,21 @@ only radar point; every other car still comes from the camera through radard.
 Decoding by Seb (@ds-sebastian) in ars510-radar, proposed upstream as commaai/opendbc#3860. Drop this branch once that
 merges. Read-only on bus 1: nothing is sent, and openpilot's alpha-long radar disable (UDS 0x28 to 0x750) silences
 only the radar's car-bus output, so the target keeps arriving with openpilot longitudinal too.
+
+In step with that PR at dcd0fd0163 (its DBC verbatim; _update() follows its _update_ars510()), except where dp differs
+on purpose:
+- a parser of its own instead of a Bus.radar entry in values.py, so CP.radarUnavailable and every upstream line stay as
+  they are and the branch can be left out;
+- a silent radar reports as upstream's radarless interface (SILENT_UPDATES) where the PR reports nothing at all;
+- LAT_DIST's hidden 13th bit is restored (lat_dist_wrapped), which the PR documents in its DBC but does not decode.
 """
 from opendbc.can import CANParser
 from opendbc.car.structs import RadarData
 
 RADAR_BUS = 1
+EVENT_STATE = 0x196
 ACC_TARGET_2 = 0x237
+ACC_TARGET_3 = 0x239  # last of the ACC target frames, carries the radar's cycle clock
 # The radar reports every 60 ms (6 updates at card's 100 Hz). Longer silence means it is still booting (its frames
 # start up to ~1.7 s after first CAN, later than fingerprinting ends, so detection is not attempted) or bus 1 does
 # not carry it: report as upstream's radarless interface does, so radarState stays valid and leads come from vision.
@@ -50,6 +59,7 @@ LAT_CHECK = bytes.fromhex("0f89ca6599c261be5fa1de6fb9d269ba5d0a058c46239fc1ee77b
 LAT_WRAP_M = 40.96
 
 TARGET_PRESENT = 5  # ACC_TARGET_1.STATE: 1 = idle, with every field zero
+FAULT_CYCLES = 2  # EVENT_STATE.RADAR_FAULT is set once at power-up; a blocked radar holds it
 
 
 def lat_dist_wrapped(dat: bytes) -> bool:
@@ -63,9 +73,14 @@ def lat_dist_wrapped(dat: bytes) -> bool:
 
 class Ars510:
   def __init__(self):
-    self.rcp = CANParser("toyota_ars510", [("ACC_TARGET_1", 50), ("ACC_TARGET_2", 50), ("ACC_TARGET_3", 50)], RADAR_BUS)
-    self.updated_messages = set()
-    self.cycle = 0
+    # EVENT_STATE carries the fault flag and has no fixed rate: its absence must not fail the bus check
+    messages = [("ACC_TARGET_1", 50), ("ACC_TARGET_2", 50), ("ACC_TARGET_3", 50), ("EVENT_STATE", float("nan"))]
+    self.rcp = CANParser("toyota_tss2_ars510", messages, RADAR_BUS)
+    self.updated_messages: set[int] = set()
+    self.pts: dict[int, RadarData.RadarPoint] = {}
+    self.track_id = 0
+    self.cycle = None
+    self.fault_cycles = 0
     self.lat_wrapped = False
     self.frame = 0
     self.last_report = 0
@@ -77,28 +92,51 @@ class Ars510:
       for address, dat, src in frames:
         if address == ACC_TARGET_2 and src == RADAR_BUS and len(dat) == 8:
           self.lat_wrapped = lat_dist_wrapped(dat)
+
+    ret = None
+    if ACC_TARGET_3 in self.updated_messages:
+      ret = self._update()
+      self.updated_messages.clear()
+    if ret is not None:
+      self.last_report = self.frame
+    elif self.frame - self.last_report >= SILENT_UPDATES and self.frame % 5 == 0:
+      ret = RadarData()  # RadarInterfaceBase's radarless 20 Hz
+    return ret
+
+  def _update(self):
+    if EVENT_STATE in self.updated_messages:
+      self.fault_cycles = self.fault_cycles + 1 if self.rcp.vl["EVENT_STATE"]["RADAR_FAULT"] else 0
+
     # the frames repeat at 50 Hz but change once per 60 ms radar cycle: report once per cycle, which also keeps
     # liveTracks inside radard's frequency window
-    cycle = self.rcp.vl["ACC_TARGET_3"]["TIMESTAMP"]
-    if ACC_TARGET_2 not in self.updated_messages or cycle == self.cycle:
-      if self.frame - self.last_report >= SILENT_UPDATES and self.frame % 5 == 0:
-        return RadarData()  # RadarInterfaceBase's radarless 20 Hz
+    clock = self.rcp.vl["ACC_TARGET_3"]
+    if clock["TIMESTAMP"] == self.cycle:
       return None
-    self.cycle = cycle
-    self.last_report = self.frame
-    self.updated_messages.clear()
-
-    ret = RadarData()
-    if not self.rcp.can_valid:
-      ret.errors.canError = True
-      return ret
 
     target, position = self.rcp.vl["ACC_TARGET_1"], self.rcp.vl["ACC_TARGET_2"]
-    if target["STATE"] == TARGET_PRESENT and position["PRESENT"]:
-      pt = RadarData.RadarPoint()
-      pt.trackId = int(target["TARGET_ID"])  # the radar's own track number: changes when it switches target
+    can_valid = self.rcp.can_valid
+    # the three frames can arrive in different batches: they belong together only when their 50 Hz counters agree
+    if can_valid and not (target["COUNTER"] == position["COUNTER"] == clock["COUNTER"]):
+      return None
+    self.cycle = clock["TIMESTAMP"]
+
+    ret = RadarData()
+    if not can_valid:
+      ret.errors.canError = True
+    elif self.fault_cycles >= FAULT_CYCLES:
+      ret.errors.radarUnavailableTemporary = True
+    elif target["STATE"] == TARGET_PRESENT and position["PRESENT"]:
+      # the radar reuses TARGET_ID: a different target, or the same number after a gap, is a new track to radard
+      target_id = int(target["TARGET_ID"])
+      if target_id not in self.pts:
+        self.pts = {target_id: RadarData.RadarPoint(trackId=self.track_id)}
+        self.track_id += 1
+      pt = self.pts[target_id]
       pt.dRel = position["LONG_DIST"]
       pt.yRel = position["LAT_DIST"] + LAT_WRAP_M * self.lat_wrapped
       pt.vRel = target["REL_SPEED"]
       ret.points = [pt]
+      return ret
+
+    self.pts.clear()
     return ret
