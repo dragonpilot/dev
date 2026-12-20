@@ -120,10 +120,10 @@ class DpBorderIndicator:
       indicator_side_state(cs.leftBlinker, cs.leftBlindspot, self._show_left, self._count_left)
     self._show_right, self._count_right, self._color_right = \
       indicator_side_state(cs.rightBlinker, cs.rightBlindspot, self._show_right, self._count_right)
-    self._update_egpu(sm)
+    self._update_egpu()
 
-  def _update_egpu(self, sm):
-    # mirrors the mici HUD: the small model latches once engaged without the big one
+  def _update_egpu(self):
+    # the small model latches once engaged without the big one
     if ui_state.status == UIStatus.ENGAGED and ui_state.chestnut_active is not True \
        and not ui_state.chestnut_loading:
       self._egpu_small_model_engaged = True
@@ -136,13 +136,7 @@ class DpBorderIndicator:
     progress = self._download_progress()
 
     status = egpu_status(
-      usbgpu=ui_state.chestnut_present,
-      usbgpu_compiled=ui_state.chestnut_compiled,
-      usbgpu_active=ui_state.chestnut_active,
-      usbgpu_loading=ui_state.chestnut_loading,
-      chestnut_present=sm['deviceState'].chestnutPresent,
-      model_started=sm.recv_frame['modelV2'] > ui_state.started_frame,
-      model_alive=sm.alive['modelV2'],
+      ui_state.chestnut_state,
       small_model_engaged=self._egpu_small_model_engaged,
       downloading=progress is not None,
       downloaded_this_drive=ui_state.chestnut_compiled and not self._compiled_at_drive_start,

@@ -6,7 +6,7 @@ from unittest import mock
 import pyray as rl
 
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
-from openpilot.selfdrive.ui.ui_state import UIStatus
+from openpilot.selfdrive.ui.ui_state import UIStatus, ChestnutState
 from dragonpilot.selfdrive.ui.onroad import border_indicator as bo
 from dragonpilot.selfdrive.ui.onroad.border_indicator import (
   DpBorderIndicator, indicator_side_state,
@@ -23,27 +23,15 @@ def rgba(c):
   return (c.r, c.g, c.b, c.a)
 
 
-class FakeSm:
-  """Minimal SubMaster stand-in. __getitem__ must live on the type, not the instance."""
-  def __init__(self, data, recv_frame, alive):
-    self._data, self.recv_frame, self.alive = data, recv_frame, alive
-
-  def __getitem__(self, k):
-    return self._data[k]
+def fake_sm(left_blinker=False, right_blinker=False, left_bsm=False, right_bsm=False):
+  return {'carState': SimpleNamespace(leftBlinker=left_blinker, rightBlinker=right_blinker,
+                                      leftBlindspot=left_bsm, rightBlindspot=right_bsm)}
 
 
-def fake_sm(chestnut_present=True, model_recv=10, model_alive=True,
-            left_blinker=False, right_blinker=False,
-            left_bsm=False, right_bsm=False):
-  cs = SimpleNamespace(leftBlinker=left_blinker, rightBlinker=right_blinker,
-                       leftBlindspot=left_bsm, rightBlindspot=right_bsm)
-  data = {'carState': cs, 'deviceState': SimpleNamespace(chestnutPresent=chestnut_present)}
-  return FakeSm(data, {'modelV2': model_recv}, {'modelV2': model_alive})
-
-
-def fake_ui_state(status=UIStatus.DISENGAGED, usbgpu=True, compiled=True,
+def fake_ui_state(state=ChestnutState.ACTIVE, status=UIStatus.DISENGAGED, compiled=True,
                   active=True, loading=False, started_frame=0):
-  return SimpleNamespace(status=status, chestnut_present=usbgpu, chestnut_compiled=compiled,
+  """state is what upstream decided; active and loading are the raw params the small-model latch still reads."""
+  return SimpleNamespace(status=status, chestnut_state=state, chestnut_compiled=compiled,
                          chestnut_active=active, chestnut_loading=loading,
                          started_frame=started_frame)
 
@@ -91,14 +79,14 @@ class TestIndicatorSideState(unittest.TestCase):
 # eGPU state -> colour mapping
 # --------------------------------------------------------------------------
 class TestEgpuColorMapping(unittest.TestCase):
-  def _update(self, ui, sm=None):
+  def _update(self, ui):
     o = DpBorderIndicator()
     with mock.patch.object(bo, 'ui_state', ui):
-      o._update_egpu(sm or fake_sm())
+      o._update_egpu()
     return o
 
   def test_absent_hides(self):
-    o = self._update(fake_ui_state(usbgpu=False))
+    o = self._update(fake_ui_state(ChestnutState.DISCONNECTED))
     self.assertFalse(o._egpu_show)
 
   def test_running_is_solid_white(self):
@@ -107,17 +95,17 @@ class TestEgpuColorMapping(unittest.TestCase):
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_OK))
 
   def test_not_compiled_is_dim_white(self):
-    o = self._update(fake_ui_state(compiled=False))
+    o = self._update(fake_ui_state(ChestnutState.UNCOMPILED, compiled=False))
     self.assertEqual(o._egpu_color.r, EGPU_COLOR_OK.r)
     self.assertEqual(o._egpu_color.a, int(255 * EGPU_ALPHA_NOT_COMPILED))
 
   def test_failed_is_solid_orange(self):
-    o = self._update(fake_ui_state(active=False))
+    o = self._update(fake_ui_state(ChestnutState.FAILED, active=False))
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
 
   def test_fallback_is_dim_orange(self):
-    ui = fake_ui_state(status=UIStatus.ENGAGED, active=False)
-    o = self._update(ui)  # ENGAGED + not active -> latches small model, and active False -> failed
+    ui = fake_ui_state(ChestnutState.FAILED, status=UIStatus.ENGAGED, active=False)
+    o = self._update(ui)  # ENGAGED + not active -> latches small model
     self.assertEqual(o._egpu_color.r, EGPU_COLOR_FAULT.r)
     self.assertEqual(o._egpu_color.a, int(255 * EGPU_ALPHA_FALLBACK))
 
@@ -125,7 +113,7 @@ class TestEgpuColorMapping(unittest.TestCase):
     seen = set()
     for t in (0.0, 0.15, 0.3, 0.45):
       with mock.patch.object(bo.rl, 'get_time', return_value=t):
-        o = self._update(fake_ui_state(loading=True))
+        o = self._update(fake_ui_state(ChestnutState.LOADING, loading=True))
       self.assertTrue(o._egpu_show)
       self.assertEqual(o._egpu_color.r, EGPU_COLOR_OK.r)
       self.assertGreaterEqual(o._egpu_color.a, int(255 * 0.35) - 1)
@@ -133,42 +121,41 @@ class TestEgpuColorMapping(unittest.TestCase):
       seen.add(o._egpu_color.a)
     self.assertGreater(len(seen), 1, "pulse should vary with time")
 
-  def test_unplugged_mid_drive_is_failure_not_absent(self):
-    # ui_state.usbgpu is sticky onroad, but chestnutPresent drops
-    o = self._update(fake_ui_state(), fake_sm(chestnut_present=False))
-    self.assertTrue(o._egpu_show)
+  def test_a_dead_big_model_stays_solid_orange_while_engaged(self):
+    # the param still says active, so nobody engaged on the small model: this is not a fallback
+    o = self._update(fake_ui_state(ChestnutState.FAILED, status=UIStatus.ENGAGED, active=True))
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
 
   def test_downloaded_blinks_between_bright_and_dim(self):
     o = DpBorderIndicator()
-    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
-      o._update_egpu(fake_sm())                 # drive starts without the model
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.UNCOMPILED, compiled=False, active=False)):
+      o._update_egpu()                 # drive starts without the model
     seen = set()
     for t in (0.1, 0.6):
       with mock.patch.object(bo.rl, 'get_time', return_value=t), \
-           mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=True, active=False)):
-        o._update_egpu(fake_sm())               # it arrives mid-drive
+           mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.FAILED, compiled=True, active=False)):
+        o._update_egpu()               # it arrives mid-drive
       self.assertEqual(o._egpu_color.r, EGPU_COLOR_OK.r, "downloaded is white, not the fault orange")
       seen.add(o._egpu_color.a)
     self.assertEqual(seen, {255, int(255 * EGPU_ALPHA_NOT_COMPILED)})
 
   def test_a_model_present_at_drive_start_still_fails_orange(self):
-    o = self._update(fake_ui_state(compiled=True, active=False))
+    o = self._update(fake_ui_state(ChestnutState.FAILED, compiled=True, active=False))
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
 
   def test_next_drive_resets_the_downloaded_latch(self):
     o = DpBorderIndicator()
-    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
-      o._update_egpu(fake_sm())
-    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=True, active=False, started_frame=500)):
-      o._update_egpu(fake_sm())                 # new drive, model there but failed to load
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.UNCOMPILED, compiled=False, active=False)):
+      o._update_egpu()
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.FAILED, compiled=True, active=False, started_frame=500)):
+      o._update_egpu()                 # new drive, model there but failed to load
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
 
   def test_downloading_sets_progress_on_dim_corners(self):
     o = DpBorderIndicator()
     with mock.patch.object(o, '_download_progress', return_value=0.4), \
-         mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
-      o._update_egpu(fake_sm())
+         mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.UNCOMPILED, compiled=False, active=False)):
+      o._update_egpu()
     self.assertEqual(o._egpu_progress, 0.4)
     self.assertEqual(o._egpu_color.a, int(255 * EGPU_ALPHA_NOT_COMPILED))
 
@@ -176,7 +163,7 @@ class TestEgpuColorMapping(unittest.TestCase):
     o = DpBorderIndicator()
     with mock.patch.object(o, '_download_progress', return_value=0.4), \
          mock.patch.object(bo, 'ui_state', fake_ui_state()):
-      o._update_egpu(fake_sm())
+      o._update_egpu()
     self.assertIsNone(o._egpu_progress)
 
 
@@ -210,21 +197,21 @@ class TestDownloadProgress(unittest.TestCase):
 class TestSmallModelLatch(unittest.TestCase):
   def test_latches_on_engage_without_big_model(self):
     o = DpBorderIndicator()
-    with mock.patch.object(bo, 'ui_state', fake_ui_state(status=UIStatus.ENGAGED, active=False)):
-      o._update_egpu(fake_sm())
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(ChestnutState.FAILED, status=UIStatus.ENGAGED, active=False)):
+      o._update_egpu()
     self.assertTrue(o._egpu_small_model_engaged)
 
   def test_does_not_latch_when_big_model_is_active(self):
     o = DpBorderIndicator()
     with mock.patch.object(bo, 'ui_state', fake_ui_state(status=UIStatus.ENGAGED, active=True)):
-      o._update_egpu(fake_sm())
+      o._update_egpu()
     self.assertFalse(o._egpu_small_model_engaged)
 
   def test_clears_on_disengage(self):
     o = DpBorderIndicator()
     o._egpu_small_model_engaged = True
     with mock.patch.object(bo, 'ui_state', fake_ui_state(status=UIStatus.DISENGAGED)):
-      o._update_egpu(fake_sm())
+      o._update_egpu()
     self.assertFalse(o._egpu_small_model_engaged)
 
 
@@ -345,7 +332,7 @@ class TestDrawing(unittest.TestCase):
 
   def test_render_skips_corners_when_absent(self):
     o = DpBorderIndicator()
-    ui = fake_ui_state(usbgpu=False)
+    ui = fake_ui_state(ChestnutState.DISCONNECTED)
     sm = fake_sm(left_bsm=True)
     with mock.patch.object(bo, 'ui_state', SimpleNamespace(sm=sm, **vars(ui))):
       calls = self._capture(lambda: o.render(rl.Rectangle(0, 0, W, H)))

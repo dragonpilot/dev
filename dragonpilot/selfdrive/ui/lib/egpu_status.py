@@ -5,9 +5,11 @@ The mici UI splits this across two widgets: a readiness icon on the home screen
 (layouts/home.py) and a four-state running icon in the onroad HUD
 (onroad/hud_renderer.py). tici/tizi have neither, so the onroad border corners
 carry the whole story. This module holds the state decision only - no drawing -
-so it can be unit tested and, if the mici HUD is ever refactored, shared.
+so it can be unit tested.
 """
 from enum import Enum
+
+from openpilot.selfdrive.ui.ui_state import ChestnutState
 
 
 class EgpuStatus(Enum):
@@ -21,41 +23,29 @@ class EgpuStatus(Enum):
   RUNNING = "running"          # modeld is running on the eGPU
 
 
-def egpu_status(usbgpu: bool, usbgpu_compiled: bool, usbgpu_active: bool | None,
-                usbgpu_loading: bool, chestnut_present: bool,
-                model_started: bool, model_alive: bool,
-                small_model_engaged: bool, downloading: bool = False,
+def egpu_status(state: ChestnutState, small_model_engaged: bool, downloading: bool = False,
                 downloaded_this_drive: bool = False) -> EgpuStatus:
-  """Collapse the eGPU signals into one state.
+  """Lay dp's own states over upstream's ChestnutState.
 
-  Mirrors the big_failed/loading composition in mici's hud_renderer so the two
-  UIs cannot drift on what "failed" means.
+  What "loading" and "failed" mean is decided once, in ui_state._update_chestnut_state, which the mici HUD
+  reads as well - so the two UIs cannot drift. dp adds only what upstream has no state for:
 
-  usbgpu          -- chestnut attached (ui_state.usbgpu, sticky while onroad)
-  usbgpu_compiled -- big model pkl was built (build-time sticky, latches true)
-  usbgpu_active   -- UsbGpuActive param; None until modeld decides
-  model_started   -- modelV2 has been received since the drive started
-  downloading     -- chestnutd is fetching the big model
+  small_model_engaged   -- the driver engaged on the small model, so a failure is no longer news
+  downloading           -- the big model is being fetched
   downloaded_this_drive -- the model appeared after this drive started
 
   A model that arrives mid-drive is compiled but not active - which would otherwise
   read as FAILED for the rest of the drive. modeld only loads it when it next starts.
   """
-  if not usbgpu:
+  # READY is upstream's offroad state: attached and compiled, with nothing running to report on
+  if state in (ChestnutState.DISCONNECTED, ChestnutState.READY):
     return EgpuStatus.ABSENT
-  if downloaded_this_drive and usbgpu_active is not True:
+  if downloaded_this_drive and state != ChestnutState.ACTIVE:
     return EgpuStatus.DOWNLOADED
-  if not usbgpu_compiled:
+  if state == ChestnutState.UNCOMPILED:
     return EgpuStatus.DOWNLOADING if downloading else EgpuStatus.NOT_COMPILED
-
-  failed = (usbgpu_active is False or
-            not chestnut_present or
-            (usbgpu_active is True and model_started and not model_alive) or
-            (usbgpu_active is None and model_started))
-  if usbgpu_loading or (usbgpu_active is None and not failed):
+  if state == ChestnutState.LOADING:
     return EgpuStatus.LOADING
-  if small_model_engaged and failed:
-    return EgpuStatus.FALLBACK
-  if failed:
-    return EgpuStatus.FAILED
+  if state == ChestnutState.FAILED:
+    return EgpuStatus.FALLBACK if small_model_engaged else EgpuStatus.FAILED
   return EgpuStatus.RUNNING
