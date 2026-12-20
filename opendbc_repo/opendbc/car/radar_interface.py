@@ -136,9 +136,6 @@ class RadarInterface(RadarInterfaceBase):
           self._pts_cache[track_id].dRel = d_rel
           self._pts_cache[track_id].yRel = y_rel
           self._pts_cache[track_id].vRel = float(vrel_long)
-          self._pts_cache[track_id].yvRel = float('nan')
-          self._pts_cache[track_id].aRel = float('nan')
-          self._pts_cache[track_id].measured = True
 
     self.updated_messages.clear()
 
