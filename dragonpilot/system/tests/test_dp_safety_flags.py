@@ -75,7 +75,8 @@ ALLOWED_PY_ONLY = {
   "subaru":  {"LONG",                                 # C calls it LONGITUDINAL
               "PREGLOBAL_REVERSED_DRIVER_TORQUE"},     # C: SUBARU_PG_PARAM_REVERSED_DRIVER_TORQUE
   "ford":    {"LONG_CONTROL"},                         # C calls it LONGITUDINAL
-  "tesla":   {"LONG_CONTROL"},                         # C calls it LONGITUDINAL_CONTROL
+  "tesla":   {"LONG_CONTROL",                          # C calls it LONGITUDINAL_CONTROL
+              "DAS_STEERING_3_BIT_DEPRECATED"},        # 1.0 dropped the C side, python keeps the bit reserved
   # mg.h reads only ALT_BRAKE and NON_EV; interface.py still ORs LONG_CONTROL into
   # safetyParam, so panda ignores that bit. Dead rather than dangerous - listed here so
   # the check passes on brand/mg/base, but worth deciding on.
