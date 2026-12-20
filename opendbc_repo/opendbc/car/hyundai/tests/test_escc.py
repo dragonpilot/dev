@@ -22,6 +22,8 @@ OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ESCC module tests.
 """
+import unittest
+
 from opendbc.can import CANPacker, CANParser
 from opendbc.car.hyundai.escc import ESCC, EsccBus
 
@@ -30,7 +32,7 @@ from opendbc.car.hyundai.escc import ESCC, EsccBus
 ESCC_FLAG = 2 ** 28
 
 
-class TestEsccModule:
+class TestEsccModule(unittest.TestCase):
   def test_msg_id(self):
     assert ESCC.MSG_ID == 0x2AB
 
@@ -106,7 +108,7 @@ def _get_params(with_escc, with_radar_tracks=False, candidate=CAR.HYUNDAI_SONATA
   return CarInterface.get_params(candidate, fingerprint, [], alpha_long=True, is_release=False, docs=False)
 
 
-class TestEsccDetection:
+class TestEsccDetection(unittest.TestCase):
   def test_no_escc_no_flag(self):
     CP = _get_params(with_escc=False)
     assert not (CP.flags & HyundaiFlags.ESCC.value)
@@ -150,7 +152,7 @@ def _feed(parser, packer, name, values, bus=0):
   parser.update([0, [msg]])
 
 
-class TestEsccCarState:
+class TestEsccCarState(unittest.TestCase):
   def _setup(self, with_escc=True, use_fca=False):
     CP = _get_params(with_escc=with_escc)
     if use_fca:
@@ -217,7 +219,7 @@ def _acc_commands(CP, escc):
 FCA11_ADDR, FCA12_ADDR, SCC12_ADDR = 0x38D, 0x483, 0x421
 
 
-class TestEsccTx:
+class TestEsccTx(unittest.TestCase):
   def test_scc12_carries_mirror(self):
     CP = _get_params(with_escc=True)
     escc = ESCC(CP.flags)
@@ -276,7 +278,7 @@ class TestEsccTx:
 from unittest import mock
 
 
-class TestEsccInit:
+class TestEsccInit(unittest.TestCase):
   def test_radar_not_disabled_with_escc(self):
     CP = _get_params(with_escc=True)
     with mock.patch("opendbc.car.hyundai.interface.disable_ecu") as m_disable, \
@@ -310,7 +312,7 @@ class TestEsccInit:
 from opendbc.car.hyundai.radar_interface import RadarInterface
 
 
-class TestEsccRadarInterface:
+class TestEsccRadarInterface(unittest.TestCase):
   def test_escc_lead_point(self):
     CP = _get_params(with_escc=True, with_radar_tracks=False)
     ri = RadarInterface(CP)
@@ -342,7 +344,7 @@ class TestEsccRadarInterface:
     assert ri.trigger_msg != ESCC.MSG_ID
 
 
-class TestEsccReplayScenario:
+class TestEsccReplayScenario(unittest.TestCase):
   """Synthetic-CAN replay: a scripted 3-phase drive fed frame-by-frame through
   CarState + RadarInterface. Phase 1: lead appears. Phase 2: AEB warning (FCW).
   Phase 3: AEB braking. Assert outputs at every frame."""
