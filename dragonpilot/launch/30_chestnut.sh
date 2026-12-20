@@ -1,4 +1,4 @@
-# dp - chestnut (eGPU) support on tici/tizi.
+# dp - chestnut (eGPU): flip the aux USB-C port to host mode. tici only.
 #
 # chestnut enumerates on the aux USB-C port (a600000.ssusb - see usb.py's
 # PRIMARY_USB_CONTROLLER and chestnut/flash.py's PM_PATHS), which boots in OTG idle
@@ -8,8 +8,10 @@
 # stays false, and the whole eGPU path is dead. mici does not need this: its port is
 # not OTG-shared.
 #
-# Runs at 30_ so set_aux_panda (10_) has had its turn at the port. tici-only on purpose:
-# mici's port is not OTG-shared, and tizi has not been looked at.
+# Runs at 30_ so set_aux_panda (10_) has had its turn at the port. tici only, on purpose:
+# this hook does one thing, flip an OTG-shared port that boots idle, and only tici boots it
+# that way. tizi and mici enumerate a chestnut with no help, so they skip the hook and the
+# eGPU still works there - the gate limits this switch, not chestnut support.
 
 set_chestnut_hw() {
   grep -q "tici" /sys/firmware/devicetree/base/model 2>/dev/null || return 0
