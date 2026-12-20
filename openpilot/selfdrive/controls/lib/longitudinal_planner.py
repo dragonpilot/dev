@@ -16,6 +16,12 @@ from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
+# dp - accel-eq: kept below the blank line above so this block occupies its own
+# region. acm/apm insert directly after the cloudlog import; sharing that spot
+# is what made this file conflict on every accel-eq merge.
+from dragonpilot.selfdrive.controls.lib.accel_eq import AccelEq
+from dragonpilot.selfdrive.controls.lib.accel_logger import AccelLogger
+
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
@@ -39,6 +45,9 @@ class LongitudinalPlanner:
     self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
+    # dp - accel-eq: up here, not at the end of __init__ where acm/apm add theirs
+    self.accel_eq = AccelEq()
+    self.accel_logger = AccelLogger(CP)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -112,6 +121,13 @@ class LongitudinalPlanner:
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
+
+    # dp - accel-eq: the active profile's curve caps the cruise accel, and min() below carries that cap to the
+    # whole plan. Stock is ACCEL_MAX, which get_cruise_accel() already holds a_cruise to, so Stock changes nothing.
+    # The raw personality, not apm's speed-adjusted one: a profile follows the button the driver pressed.
+    self.accel_eq.maybe_refresh(sm['selfdriveState'].personality.raw)
+    self.a_cruise = min(self.a_cruise, self.accel_eq.max_accel(v_ego))
+    self.accel_logger.update(sm)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
