@@ -18,18 +18,25 @@ def get_RI(car):
 class TestArs510Radar(unittest.TestCase):
   def setUp(self):
     self.RI = get_RI(CAR.TOYOTA_RAV4_TSS2_2023)
-    self.packer = CANPacker("toyota_ars510")
+    self.packer = CANPacker("toyota_tss2_ars510")
     self.n = 0
 
-  def frames(self, cycle, state=5, present=1, target_id=7, long_dist=35.0, lat_dist=-1.2, rel_speed=-2.5, raw_2=None):
-    c = self.n % 16
+  def msgs(self, cycle, state=5, present=1, target_id=7, long_dist=35.0, lat_dist=-1.2, rel_speed=-2.5, raw_2=None, fault=None):
+    c = self.n % 16 if raw_2 is None else raw_2[1] >> 4  # a recorded frame brings its own counter
     self.n += 1
     t1 = self.packer.make_can_msg("ACC_TARGET_1", RADAR_BUS, {"COUNTER": c, "STATE": state, "TARGET_ID": target_id, "REL_SPEED": rel_speed})
     t2 = self.packer.make_can_msg("ACC_TARGET_2", RADAR_BUS, {"COUNTER": c, "PRESENT": present, "LONG_DIST": long_dist, "LAT_DIST": lat_dist})
     t3 = self.packer.make_can_msg("ACC_TARGET_3", RADAR_BUS, {"COUNTER": c, "TIMESTAMP": cycle})
     if raw_2 is not None:
       t2 = (t2[0], raw_2, t2[2])
-    return [(int(self.n * 2e7), [t1, t3, t2])]  # 50 Hz
+    event = [] if fault is None else [self.packer.make_can_msg("EVENT_STATE", RADAR_BUS, {"RADAR_FAULT": fault})]
+    return event + [t1, t2, t3]
+
+  def batch(self, msgs):
+    return [(int(self.n * 2e7), msgs)]  # 50 Hz
+
+  def frames(self, cycle, **kw):
+    return self.batch(self.msgs(cycle, **kw))
 
   def run_cycles(self, n_frames, **kw):
     # 50 Hz frames, a new radar cycle every third frame (60 ms)
@@ -64,7 +71,7 @@ class TestArs510Radar(unittest.TestCase):
     reports = [r for r in self.run_cycles(30) if r is not None]
     pt = reports[-1].points[0]
     self.assertFalse(reports[-1].errors.canError)
-    self.assertEqual(pt.trackId, 7)
+    self.assertEqual(pt.trackId, 0)  # ours, not the radar's TARGET_ID
     self.assertAlmostEqual(pt.dRel, 35.0, places=2)
     self.assertAlmostEqual(pt.yRel, -1.2, places=2)
     self.assertAlmostEqual(pt.vRel, -2.5, places=2)
@@ -75,15 +82,51 @@ class TestArs510Radar(unittest.TestCase):
       self.assertTrue(reports)
       self.assertTrue(all(len(r.points) == 0 for r in reports), kw)
 
+  def track_ids(self, n_frames, first_cycle, **kw):
+    out = [self.RI.update(self.frames(first_cycle + i // 3, **kw)) for i in range(n_frames)]
+    return {r.points[0].trackId for r in out if r is not None and len(r.points)}
+
+  def test_new_track_on_switch_or_gap(self):
+    # the radar reuses TARGET_ID, and radard keys its Kalman filters on trackId
+    self.assertEqual(self.track_ids(30, 1, target_id=7), {0})  # a steady target keeps its track
+    self.assertEqual(self.track_ids(30, 100, target_id=9), {1})  # the radar switched target
+    self.assertEqual(self.track_ids(30, 200, state=1), set())  # target lost
+    self.assertEqual(self.track_ids(30, 300, target_id=9), {2})  # the same number after a gap is a new track
+
+  def test_fault_flag(self):
+    def last(n_frames, first_cycle, **kw):
+      return [r for r in [self.RI.update(self.frames(first_cycle + i // 3, **kw)) for i in range(n_frames)] if r is not None][-1]
+
+    self.assertEqual(len(last(30, 1).points), 1)
+    # one flagged cycle is what the radar sends at power-up: ignored
+    r = self.RI.update(self.frames(100, fault=1))
+    self.assertFalse(r.errors.radarUnavailableTemporary)
+    self.assertEqual(len(r.points), 1)
+    # held, it is a blocked radar: no target is trusted
+    r = last(30, 200, fault=1)
+    self.assertTrue(r.errors.radarUnavailableTemporary)
+    self.assertEqual(len(r.points), 0)
+    r = last(30, 300, fault=0)
+    self.assertFalse(r.errors.radarUnavailableTemporary)
+    self.assertEqual(len(r.points), 1)
+
+  def test_frames_from_different_cycles_are_not_mixed(self):
+    self.run_cycles(30)
+    # a new cycle's ACC_TARGET_1 and _3 land in one batch, its ACC_TARGET_2 in the next: 35 m is the old cycle's distance
+    t1, t2, t3 = self.msgs(100, long_dist=80.0, rel_speed=5.0)
+    self.assertIsNone(self.RI.update(self.batch([t1, t3])))
+    self.assertIsNone(self.RI.update(self.batch([t2])))
+    r = self.RI.update(self.frames(100, long_dist=80.0, rel_speed=5.0))
+    self.assertAlmostEqual(r.points[0].dRel, 80.0, places=2)
+    self.assertAlmostEqual(r.points[0].vRel, 5.0, places=2)
+
   def test_lateral_wrap(self):
     self.assertTrue(lat_dist_wrapped(WRAPPED))
     self.assertFalse(lat_dist_wrapped(NOT_WRAPPED))
     yrel = {}
     for name, raw in (("wrapped", WRAPPED), ("not", NOT_WRAPPED)):
       self.setUp()
-      reports = [r for r in self.run_cycles(9, raw_2=raw) if r is not None and len(r.points)]
-      self.assertTrue(reports, name)
-      yrel[name] = reports[-1].points[0].yRel
+      yrel[name] = self.RI.update(self.frames(1, raw_2=raw)).points[0].yRel
     self.assertGreater(yrel["wrapped"], 20.95)  # beyond what 12 bits can hold: the hidden 13th bit was restored
     self.assertLessEqual(yrel["not"], 20.95)
 
