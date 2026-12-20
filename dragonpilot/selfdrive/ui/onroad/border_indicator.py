@@ -124,28 +124,28 @@ class DpBorderIndicator:
 
   def _update_egpu(self, sm):
     # mirrors the mici HUD: the small model latches once engaged without the big one
-    if ui_state.status == UIStatus.ENGAGED and ui_state.usbgpu_active is not True \
-       and not ui_state.usbgpu_loading:
+    if ui_state.status == UIStatus.ENGAGED and ui_state.chestnut_active is not True \
+       and not ui_state.chestnut_loading:
       self._egpu_small_model_engaged = True
     elif ui_state.status == UIStatus.DISENGAGED:
       self._egpu_small_model_engaged = False
 
     if self._drive_frame != ui_state.started_frame:
       self._drive_frame = ui_state.started_frame
-      self._compiled_at_drive_start = ui_state.usbgpu_compiled
+      self._compiled_at_drive_start = ui_state.chestnut_compiled
     progress = self._download_progress()
 
     status = egpu_status(
-      usbgpu=ui_state.usbgpu,
-      usbgpu_compiled=ui_state.usbgpu_compiled,
-      usbgpu_active=ui_state.usbgpu_active,
-      usbgpu_loading=ui_state.usbgpu_loading,
+      usbgpu=ui_state.chestnut_present,
+      usbgpu_compiled=ui_state.chestnut_compiled,
+      usbgpu_active=ui_state.chestnut_active,
+      usbgpu_loading=ui_state.chestnut_loading,
       chestnut_present=sm['deviceState'].chestnutPresent,
       model_started=sm.recv_frame['modelV2'] > ui_state.started_frame,
       model_alive=sm.alive['modelV2'],
       small_model_engaged=self._egpu_small_model_engaged,
       downloading=progress is not None,
-      downloaded_this_drive=ui_state.usbgpu_compiled and not self._compiled_at_drive_start,
+      downloaded_this_drive=ui_state.chestnut_compiled and not self._compiled_at_drive_start,
     )
     self._egpu_progress = progress if status == EgpuStatus.DOWNLOADING else None
 

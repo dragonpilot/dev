@@ -43,8 +43,8 @@ def fake_sm(chestnut_present=True, model_recv=10, model_alive=True,
 
 def fake_ui_state(status=UIStatus.DISENGAGED, usbgpu=True, compiled=True,
                   active=True, loading=False, started_frame=0):
-  return SimpleNamespace(status=status, usbgpu=usbgpu, usbgpu_compiled=compiled,
-                         usbgpu_active=active, usbgpu_loading=loading,
+  return SimpleNamespace(status=status, chestnut_present=usbgpu, chestnut_compiled=compiled,
+                         chestnut_active=active, chestnut_loading=loading,
                          started_frame=started_frame)
 
 
