@@ -95,10 +95,6 @@ class LongitudinalPlanner:
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
     # ACM - Adaptive Coasting Module
     self.acm.log_coast(sm)   # collect-only coast/drag samples, regardless of ACM being enabled
-    if DP_LON["dp_lon_acm"]:
-      user_control = long_control_off if self.CP.openpilotLongitudinalControl else not sm['selfdriveState'].enabled
-      self.acm.update_states(sm['carControl'], sm['radarState'], user_control, v_ego, v_cruise)
-      self.a_desired_trajectory = self.acm.update_a_desired_trajectory(self.a_desired_trajectory)
     self.j_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC[:-1], self.mpc.j_solution)
 
     # TODO counter is only needed because radar is glitchy, remove once radar is gone
@@ -118,6 +114,12 @@ class LongitudinalPlanner:
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
+    # dp - acm: over the set speed with no lead near, the cruise accel coasts instead of braking back down.
+    # Only cruise changes: min() below still takes whatever the lead MPC or the model ask for, and writing
+    # a_cruise itself means upstream's jerk limit ramps the braking back in when ACM lets go.
+    if DP_LON["dp_lon_acm"]:
+      self.acm.update_states(sm['carControl'], sm['radarState'], reset_state or sm['controlsState'].forceDecel, v_ego, v_cruise)
+      self.a_cruise = self.acm.coast(self.a_cruise)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
