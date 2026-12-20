@@ -4,7 +4,7 @@
 # PRIMARY_USB_CONTROLLER and chestnut/flash.py's PM_PATHS), which boots in OTG idle
 # ("none") on tici. The only thing that ever switches it to host is set_aux_panda in
 # 10_tici_hw.sh, and that (a) runs only on F4/DOS and (b) reverts to "none" when no
-# second panda shows up - so on TRES a chestnut is never enumerated, usbgpu_present()
+# second panda shows up - so on TRES a chestnut is never enumerated, chestnut_present()
 # stays false, and the whole eGPU path is dead. mici does not need this: its port is
 # not OTG-shared.
 #
