@@ -52,6 +52,14 @@ class TestHondaNidecPcmStockLongSafety(TestHondaNidecPcmSafety):
             f"acc_hud gas={pcm_gas} speed={pcm_speed} controls_allowed={controls_allowed} should be rejected",
           )
 
+  def test_block_aeb(self):
+    # 0x1FA is not in the TX list at all, so AEB requests and the zero command are rejected alike.
+    for controls_allowed in (True, False):
+      self.safety.set_controls_allowed(controls_allowed)
+      for values in ({"AEB_REQ_1": 1}, {"AEB_REQ_2": 1}, {"AEB_STATUS": 1}, {}):
+        msg = self.packer.make_can_msg_safety("BRAKE_COMMAND", self.PT_BUS, {"COMPUTER_BRAKE": 0, **values})
+        self.assertFalse(self._tx(msg), msg=values)
+
   def test_honda_fwd_brake_latching(self):
     # AEB-forwarding logic doesn't apply: openpilot never TX's its own brake to compare against.
     pass
