@@ -48,6 +48,4 @@ class GoAlertReader:
     if self.sm is None:
       return False
     self.sm.update(0)
-    CS, action, lead = self.sm['carState'], self.sm['modelV2'].action, self.sm['radarState'].leadOne
-    return self.go_alert.update(time.monotonic(), CS.standstill, CS.gearShifter, action.shouldStop, action.desiredAcceleration,
-                                lead.vLead if lead.present else None)
+    return self.go_alert.update_sm(time.monotonic(), self.sm)

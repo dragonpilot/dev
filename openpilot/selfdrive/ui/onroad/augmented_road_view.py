@@ -4,6 +4,7 @@ from openpilot.cereal import log
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+from dragonpilot.selfdrive.ui.lib.go_alert_flash import go_alert_flash  # dp - go-alert
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
@@ -86,6 +87,7 @@ class AugmentedRoadView(CameraView):
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
+    go_alert_flash.render(self._content_rect)  # dp - go-alert: in upstream's own extension point, where no other feature draws
 
     # End clipping region
     rl.end_scissor_mode()

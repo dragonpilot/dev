@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 
 from dragonpilot.selfdrive.ui.lib.go_alert import ARM_TIME, GO_ACCEL, LEAD_STOPPED, GearShifter, GoAlert
 
@@ -91,6 +92,18 @@ class TestGoAlert(unittest.TestCase):
         sim = Sim()
         sim.run(10, gear=gear, **STOP)
         self.assertEqual(sim.run(DT, gear=gear, **GO), 1)
+
+  def test_update_sm_ignores_a_lead_that_is_not_there(self):
+    # an absent lead still carries vLead 0; read as a stopped car it would hold the chime back for good
+    def sm(present):
+      return {'carState': SimpleNamespace(standstill=True, gearShifter=GearShifter.drive),
+              'modelV2': SimpleNamespace(action=SimpleNamespace(shouldStop=False, desiredAcceleration=GO_ACCEL + 0.1)),
+              'radarState': SimpleNamespace(leadOne=SimpleNamespace(present=present, vLead=0.))}
+    for present, chimes in ((False, True), (True, False)):
+      with self.subTest(present=present):
+        go_alert = GoAlert()
+        go_alert.armed = True
+        self.assertEqual(go_alert.update_sm(0., sm(present)), chimes)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ dp - go-alert: one chime when a stopped car may move off again, in the manner of
 Green Traffic Light Chime - the light turned green, or the car ahead pulled away.
 
 This module holds the decision only - no params, no sockets, no clock of its own - so it
-runs on recorded drives and in a unit test. go_alert_sound.py feeds it from the car.
+runs on recorded drives and in a unit test. go_alert_sound.py and go_alert_flash.py feed it from the car.
 """
 from opendbc.car.structs import car
 
@@ -65,3 +65,9 @@ class GoAlert:
       self.armed = False
       return True
     return False
+
+  def update_sm(self, t: float, sm) -> bool:
+    """update() from carState, modelV2 and radarState. soundd and the UI each run a GoAlert, so they read alike here."""
+    CS, action, lead = sm['carState'], sm['modelV2'].action, sm['radarState'].leadOne
+    return self.update(t, CS.standstill, CS.gearShifter, action.shouldStop, action.desiredAcceleration,
+                       lead.vLead if lead.present else None)
