@@ -13,6 +13,7 @@ from openpilot.common.swaglog import cloudlog
 
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
+from dragonpilot.selfdrive.ui.lib.go_alert import GoAlertReader, GO_ALERT, GO_ALERT_WAV  # dp - go-alert
 
 SAMPLE_RATE = 48000
 SAMPLE_BUFFER = 4096 # (approx 100ms)
@@ -55,6 +56,7 @@ sound_list: dict[int, tuple[str, int | None, float]] = {
   CRITICAL_MAX: ("critical_max.wav", None, MAX_VOLUME),
   DM_CRITICAL_MAX: ("dm_critical_max.wav", None, MAX_VOLUME),
 }
+sound_list[GO_ALERT] = (GO_ALERT_WAV, 1, MAX_VOLUME)  # dp - go-alert: its own chime, registered here so every upstream lookup just works
 
 # critical alerts ramp up in volume, then switch to their max sound
 critical_max_sounds = {
@@ -187,10 +189,15 @@ class Soundd:
 
     with self.get_stream(sd) as stream:
       rk = Ratekeeper(20)
+      go_alert = GoAlertReader()  # dp - go-alert
 
       cloudlog.info(f"soundd stream started: {stream.samplerate=} {stream.channels=} {stream.dtype=} {stream.device=}, {stream.blocksize=}")
       while True:
         sm.update(0)
+        # dp - go-alert: up here in its own region; the other dp chimes hang off get_audible_alert() below.
+        # Only into silence, and a real alert arriving mid-chime still replaces it.
+        if go_alert.update() and self.current_alert == AudibleAlert.none:
+          self.update_alert(GO_ALERT)
 
         # freeze volume during alerts to avoid mic feedback increasing volume
         if sm.updated['soundPressure']:
