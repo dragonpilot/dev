@@ -13,7 +13,7 @@ from openpilot.common.swaglog import cloudlog
 
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
-from dragonpilot.selfdrive.ui.lib.go_alert import GoAlertReader, GO_ALERT, GO_ALERT_WAV  # dp - go-alert
+from dragonpilot.selfdrive.ui.lib.go_alert_sound import GoAlertReader, GO_ALERT, GO_ALERT_WAV  # dp - go-alert
 
 SAMPLE_RATE = 48000
 SAMPLE_BUFFER = 4096 # (approx 100ms)
@@ -194,7 +194,7 @@ class Soundd:
       cloudlog.info(f"soundd stream started: {stream.samplerate=} {stream.channels=} {stream.dtype=} {stream.device=}, {stream.blocksize=}")
       while True:
         sm.update(0)
-        # dp - go-alert: up here in its own region; the other dp chimes hang off get_audible_alert() below.
+        # dp - go-alert: up here in its own region, away from get_audible_alert() below where alka hooks in.
         # Only into silence, and a real alert arriving mid-chime still replaces it.
         if go_alert.update() and self.current_alert == AudibleAlert.none:
           self.update_alert(GO_ALERT)
