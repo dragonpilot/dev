@@ -374,6 +374,7 @@ typedef struct {
   bool honda_bosch_radarless;
   bool honda_bosch_canfd;
   HondaHw honda_hw;
+  bool honda_nidec_stock_long;  // dp - nidec-stock-long: the stock ACC keeps gas and brake, openpilot only steers
 
   bool hyundai_ev_gas_signal;
   bool hyundai_hybrid_gas_signal;
@@ -386,10 +387,12 @@ typedef struct {
   bool hyundai_legacy;
   bool hyundai_canfd_alt_buttons;
   bool hyundai_canfd_lka_steer_msg_alt;
+  bool hyundai_escc;  // dp - ESCC radar interceptor: the radar stays alive and its AEB state is relayed through SCC12
 
   bool nissan_alt_eps;
 
   bool subaru_gen2;
+  bool subaru_impreza_2018;  // dp - torque-3071: Impreza 2018 runs the raised steering torque limit
   bool subaru_pg_reversed_driver_torque;
 
   bool tesla_longitudinal;
@@ -400,6 +403,7 @@ typedef struct {
   bool toyota_lta;
   int toyota_dbc_eps_torque_factor;   // conversion factor for STEER_TORQUE_EPS in %: see dbc file
   bool toyota_unsupported_dsu;  // dp - ALKA: ACC main comes from DSU_CRUISE (0x365), not PCM_CRUISE_2 (0x1D3)
+  bool toyota_lock_ctrl;  // dp - door lock/unlock: any UDS frame on 0x750 is allowed, not only tester present
 
   bool volkswagen_longitudinal;
   bool volkswagen_meb_alt_crc;

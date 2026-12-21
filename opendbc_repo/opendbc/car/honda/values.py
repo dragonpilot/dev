@@ -67,6 +67,7 @@ class HondaSafetyFlags(IntFlag):
   NIDEC_ALT = 4
   RADARLESS = 8
   BOSCH_CANFD = 16
+  NIDEC_STOCK_LONG = 32
 
 
 class HondaFlags(IntFlag):
@@ -90,6 +91,9 @@ class HondaFlags(IntFlag):
   HAS_BSM = 1024  # blind spot monitoring
   HYBRID = 2048
   BOSCH_TJA_CONTROL = 4096
+
+  # dp - eps-mod: the EPS runs modified firmware (a comma in its fw version)
+  EPS_MODIFIED = 2 ** 13
 
 
 # Car button codes

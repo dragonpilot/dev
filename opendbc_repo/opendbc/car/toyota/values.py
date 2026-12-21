@@ -57,12 +57,15 @@ class ToyotaSafetyFlags(IntFlag):
   LTA = (4 << 8)
   SECOC = (8 << 8)
   UNSUPPORTED_DSU = (16 << 8)  # dp - use DSU_CRUISE (0x365) for ACC main instead of PCM_CRUISE_2 (0x1D3)
+  LOCK_CTRL = (32 << 8)
 
 
 class ToyotaFlags(IntFlag):
   # Detected flags
   HYBRID = 1
   HAS_BSM = 2  # blind spot monitoring
+  # dp - 2 was the legacy SMART_DSU id; upstream 1.0 reuses it for HAS_BSM, so SDSU takes its build-order bit
+  SDSU = 2 ** 15
   DISABLE_RADAR = 4
 
   # Static flags
@@ -82,6 +85,11 @@ class ToyotaFlags(IntFlag):
   # no resume button press required
   NO_STOP_TIMER_DEPRECATED = 256
 
+  LOCK_CTRL = 2 ** 12
+  TSS1_SNG = 2 ** 13
+  RADAR_FILTER = 2 ** 14
+  DSU_BYPASS = 2 ** 16
+  ZSS = 2 ** 17
 
 def dbc_dict(pt, radar):
   return {Bus.pt: pt, Bus.radar: radar}
