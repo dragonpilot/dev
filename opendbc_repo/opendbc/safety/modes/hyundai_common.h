@@ -77,6 +77,7 @@ static void hyundai_common_cruise_buttons_check(const uint8_t cruise_button, con
   }
 }
 
+#ifndef STM32F4  // dp - c3: CAN FD only, and its table is 512 bytes of flash
 static uint32_t hyundai_common_canfd_compute_checksum(const CANPacket_t *msg) {
   // CRC-16 lookup table for poly 0x1021 (CRC-16/XMODEM)
   // generated with: python3 -c 'f=lambda c:[c:=((c<<1)^0x1021)&0xFFFF if c&0x8000 else (c<<1)&0xFFFF for _ in range(8)][-1];print(",\n".join("  "+", ".join(f"0x{f(i<<8):04X}U" for i in range(r,min(r+12,256))) for r in range(0,256,12)))'
@@ -127,5 +128,6 @@ static uint32_t hyundai_common_canfd_compute_checksum(const CANPacket_t *msg) {
 
   return crc;
 }
+#endif
 
 #endif  // SAFETY_MODES_HYUNDAI_COMMON_H

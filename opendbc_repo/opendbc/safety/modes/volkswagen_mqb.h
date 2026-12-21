@@ -5,6 +5,8 @@
 #include "opendbc/safety/modes/volkswagen_common.h"
 
 static safety_config volkswagen_mqb_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for VW MQB
+
   // Transmit of GRA_ACC_01 is allowed on bus 0 and 2 to keep compatibility with gateway and camera integration
   // MSG_LH_EPS_03: openpilot needs to replace apparent driver steering input torque to pacify VW Emergency Assist
   static const CanMsg VOLKSWAGEN_MQB_STOCK_TX_MSGS[] = {
@@ -68,6 +70,10 @@ static void volkswagen_mqb_rx_hook(const CANPacket_t *msg) {
   if (msg_matches(msg, MSG_TSK_06, 0U)) {
     uint8_t tsk_status = msg->data[3] & 0x7U;
     volkswagen_tsk_status_check((int)tsk_status, !safety_setup.volkswagen_longitudinal);
+    // dp - ALKA: use ACC main for LKAS state
+    if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+      safety.lkas_on = safety.acc_main_on;
+    }
   }
 
   if (msg_matches(msg, MSG_GRA_ACC_01, 0U)) {

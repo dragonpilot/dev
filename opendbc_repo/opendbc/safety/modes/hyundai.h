@@ -253,6 +253,8 @@ static bool hyundai_tx_hook(const CANPacket_t *msg) {
 }
 
 static safety_config hyundai_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Hyundai
+
   static const CanMsg HYUNDAI_LONG_TX_MSGS[] = {
     HYUNDAI_LONG_COMMON_TX_MSGS(0)
     {0x38D, 0, 8, .check_relay = false},  // FCA11 Bus 0
@@ -328,6 +330,8 @@ static safety_config hyundai_init(uint16_t param) {
 }
 
 static safety_config hyundai_legacy_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Hyundai Legacy
+
   // older hyundai models have less checks due to missing counters and checksums
   static const RxCheck hyundai_legacy_rx_checks[] = {
     HYUNDAI_COMMON_RX_CHECKS
@@ -342,9 +346,13 @@ static safety_config hyundai_legacy_init(uint16_t param) {
   return BUILD_SAFETY_CFG(hyundai_legacy_rx_checks, HYUNDAI_TX_MSGS);
 }
 
-// dp - rx_ext hook for optional messages (placeholder)
+// dp - ALKA: track ACC main state (SCC11 0x420, bit 0 = MainMode_ACC)
 static void hyundai_rx_ext_hook(const CANPacket_t *msg) {
-  SAFETY_UNUSED(msg);
+  if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+    if (msg_matches(msg, 0x420U, safety_setup.hyundai_camera_scc ? 2U : 0U) && !safety_setup.hyundai_longitudinal) {
+      safety.lkas_on = GET_BIT(msg, 0U);  // ACC main on = ALKA enabled
+    }
+  }
 }
 
 static const safety_hooks hyundai_hooks = {

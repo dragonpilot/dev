@@ -15,6 +15,15 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
+from dragonpilot.selfdrive.controls.lib.acm import ACM
+from dragonpilot.selfdrive.controls.lib.apm import APM
+from dragonpilot.selfdrive.controls.lib.dp_lon_params import DP_LON
+
+# dp - accel-eq: kept below the blank line above so this block occupies its own
+# region. acm/apm insert directly after the cloudlog import; sharing that spot
+# is what made this file conflict on every accel-eq merge.
+from dragonpilot.selfdrive.controls.lib.accel_eq import AccelEq
+from dragonpilot.selfdrive.controls.lib.accel_logger import AccelLogger
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
@@ -39,6 +48,9 @@ class LongitudinalPlanner:
     self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
+    # dp - accel-eq: up here, not at the end of __init__ where acm/apm add theirs
+    self.accel_eq = AccelEq()
+    self.accel_logger = AccelLogger(CP)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -48,6 +60,8 @@ class LongitudinalPlanner:
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
+    self.acm = ACM()
+    self.apm = APM()
 
   def update(self, sm):
     v_ego = sm['carState'].vEgo
@@ -80,6 +94,10 @@ class LongitudinalPlanner:
     # No change cost when user is controlling the speed, or when standstill
     prev_accel_constraint = not (reset_state or sm['carState'].standstill)
 
+    # dp - apm: upstream reads personality at the top of update(); only override it here
+    if DP_LON["dp_lon_apm"]:
+      personality = self.apm.get_personality(v_ego, personality)
+
     self.mpc.set_weights(prev_accel_constraint, personality=personality)
     if self.CP.openpilotLongitudinalControl:
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
@@ -90,6 +108,8 @@ class LongitudinalPlanner:
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
+    # ACM - Adaptive Coasting Module
+    self.acm.log_coast(sm)   # collect-only coast/drag samples, regardless of ACM being enabled
     self.j_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC[:-1], self.mpc.j_solution)
 
     # TODO counter is only needed because radar is glitchy, remove once radar is gone
@@ -109,9 +129,22 @@ class LongitudinalPlanner:
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
+    # dp - acm: over the set speed with no lead near, the cruise accel coasts instead of braking back down.
+    # Only cruise changes: min() below still takes whatever the lead MPC or the model ask for, and writing
+    # a_cruise itself means upstream's jerk limit ramps the braking back in when ACM lets go.
+    if DP_LON["dp_lon_acm"]:
+      self.acm.update_states(sm['carControl'], sm['radarState'], reset_state or sm['controlsState'].forceDecel, v_ego, v_cruise)
+      self.a_cruise = self.acm.coast(self.a_cruise)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
+
+    # dp - accel-eq: the active profile's curve caps the cruise accel, and min() below carries that cap to the
+    # whole plan. Stock is ACCEL_MAX, which get_cruise_accel() already holds a_cruise to, so Stock changes nothing.
+    # The raw personality, not apm's speed-adjusted one: a profile follows the button the driver pressed.
+    self.accel_eq.maybe_refresh(sm['selfdriveState'].personality.raw)
+    self.a_cruise = min(self.a_cruise, self.accel_eq.max_accel(v_ego))
+    self.accel_logger.update(sm)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),

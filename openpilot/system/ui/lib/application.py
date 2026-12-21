@@ -26,6 +26,8 @@ if TYPE_CHECKING:
   from openpilot.system.ui.widgets import Widget
 
 _DEFAULT_FPS = int(os.getenv("FPS", {'tizi': 20}.get(HARDWARE.get_device_type(), 60)))
+if "FPS" not in os.environ and HARDWARE.get_device_type() == "tici":  # dp - c3: tici renders no faster than tizi
+  _DEFAULT_FPS = 20
 MOUSE_THREAD_RATE = 140  # touch controller runs at 140Hz
 MAX_TOUCH_SLOTS = 2
 TOUCH_HISTORY_TIMEOUT = 3.0  # Seconds before touch points fade out

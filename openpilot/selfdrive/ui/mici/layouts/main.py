@@ -11,6 +11,7 @@ from openpilot.selfdrive.ui.body.layouts.onroad import BodyLayout
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller import Scroller
 from openpilot.system.ui.lib.application import gui_app
+from dragonpilot.selfdrive.ui.mici.layouts.dashy_qrcode import DashyQRCode
 
 
 ONROAD_DELAY = 2.5  # seconds
@@ -42,12 +43,19 @@ class MiciMainLayout(Scroller):
       # TODO: set parent rect and use it if never passed rect from render (like in Scroller)
       widget.set_rect(rl.Rectangle(0, 0, gui_app.width, gui_app.height))
 
+    # dp - dashy: QR page left of home. It cannot go right of onroad, where a left swipe
+    # is the bookmark gesture.
+    self._dashy_qrcode_layout = DashyQRCode()
+    self._dashy_qrcode_layout.set_rect(rl.Rectangle(0, 0, gui_app.width, gui_app.height))
+
     self._scroller.add_widgets([
+      self._dashy_qrcode_layout,
       self._home_layout,
       self._car_onroad_layout,
       self._body_onroad_layout,
     ])
     self._scroller.set_reset_scroll_at_show(False)
+    self._scroller.scroll_to(gui_app.width)  # dp - dashy: home is the second page now, start there
 
     # Disable scrolling when onroad is interacting with bookmark
     self._scroller.set_scrolling_enabled(lambda: not self._car_onroad_layout.is_swiping_left())
