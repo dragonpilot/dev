@@ -264,7 +264,9 @@ int main(int argc, char* argv[]) {
   if (argc > 1) {
     std::string arg1(argv[1]);
     if (arg1 == "--stream") {
-      encoderd_thread(stream_cameras_logged, stream_for_opview_only());
+      const bool opview_only = stream_for_opview_only();
+      LOGW("stream encoderd: %s", opview_only ? "opview only (road + wide road, cabin deferred until livestream)" : "all cameras");
+      encoderd_thread(stream_cameras_logged, opview_only);
     } else {
       LOGE("Argument '%s' is not supported", arg1.c_str());
     }

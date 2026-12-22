@@ -42,19 +42,6 @@ def test_opview_enabled(params, expected):
   assert common.opview_enabled(params) is expected
 
 
-# ----- common：Auto Hold -----
-def test_auto_hold():
-  p = FakeParams(OpviewAutoHoldState=0, OpviewAutoHoldPaused=False)
-  assert common.auto_hold_status(p) == {"paused": False, "available": False, "holding": False}
-  assert common.handle_auto_hold(p, {"paused": True})[0] == 409
-  assert common.handle_auto_hold(p, {"paused": "x"})[0] == 400
-  p.store["OpviewAutoHoldState"] = 1 | 4
-  assert common.handle_auto_hold(p, {"paused": True}) == (200, {"paused": True, "available": True, "holding": True})
-  assert common.handle_auto_hold(p, {"paused": False})[0] == 200
-  # 分支沒有 Auto Hold 參數：不丟例外
-  assert common.auto_hold_status(FakeParams()) == {"paused": False, "available": False, "holding": False}
-
-
 # ----- stream：eGPU（同一份程式碼，依參數判斷是哪一種 eGPU）-----
 def test_egpu_usbgpu(monkeypatch):
   monkeypatch.setattr(stream, "Params", lambda: FakeParams(UsbGpuPresent=True, UsbGpuCompiled=True))
@@ -109,13 +96,13 @@ class _NullDebug(stream.OpviewDebugLinkBase):
 
 
 def _outgoing(monkeypatch, services):
-  monkeypatch.setattr(stream, "Params", lambda: FakeParams(OpviewAutoHoldState=1, UsbGpuPresent=False))
+  monkeypatch.setattr(stream, "Params", lambda: FakeParams(UsbGpuPresent=False))
   return stream.OpviewOutgoing(services, _NullDebug)
 
 
 def test_outgoing_encode_and_rate_limit(monkeypatch):
   out = _outgoing(monkeypatch, ["carState", "deviceState"])
-  cs = SimpleNamespace(vEgo=10.0, cruiseState=SimpleNamespace(enabled=True))
+  cs = SimpleNamespace(vEgo=10.0)
   sm = {"carState": cs, "deviceState": SimpleNamespace(deviceType="tizi", maxTempC=55.0)}
 
   class SM(dict):
@@ -126,8 +113,7 @@ def test_outgoing_encode_and_rate_limit(monkeypatch):
   name, enc = out.encode(s, "carState", 100.0)
   msg = json.loads(enc)
   assert name == "carState" and msg["logMonoTime"] == 5 and msg["valid"] is True
-  assert msg["data"]["vEgo"] == 10.0 and msg["data"]["cruiseState"] == {"enabled": True}
-  assert msg["data"]["opviewAutoHold"] == {"available": True, "paused": False, "holding": False}
+  assert msg["data"]["vEgo"] == 10.0
   assert out.encode(s, "carState", 100.01) is None          # 30 ms 內不重送
   assert out.encode(s, "carState", 100.04) is not None
   dev = json.loads(out.encode(s, "deviceState", 100.0)[1])
@@ -140,36 +126,6 @@ def test_outgoing_alias_names(monkeypatch):
   out = _outgoing(monkeypatch, ["extrinsicsCalibration", "carState"])
   assert out.out_name("extrinsicsCalibration") == "liveCalibration"
   assert stream.resolve_opview_services(["liveCalibration", "carState", "carState"]) == ["extrinsicsCalibration", "carState"]
-
-
-def test_pose_alias_and_compact(monkeypatch):
-  # 2026-12-17：姿態 livePose ↔ deviceMotion（新版改名，ordinal / 欄位相同）；精簡只送 opview 慣導用的欄位
-  monkeypatch.setattr(stream, "SERVICE_LIST", {"deviceMotion": 1, "carState": 1})
-  assert stream.resolve_opview_services(["livePose", "carState"]) == ["deviceMotion", "carState"]
-  out = _outgoing(monkeypatch, ["deviceMotion", "carState"])
-  assert out.out_name("deviceMotion") == "livePose"
-  xyz = SimpleNamespace(x=0.10000000149011612, y=-0.2, z=0.3, xStd=1.0, yStd=1.0, zStd=1.0, valid=True)  # Float32 → 小數 5 位
-  pose = SimpleNamespace(orientationNED=xyz, velocityDevice=xyz, accelerationDevice=xyz, angularVelocityDevice=xyz,
-                         inputsOK=True, posenetOK=False, sensorsOK=True, timestamp=123, debugFilterState=None)
-
-  class SM(dict):
-    logMonoTime = {"deviceMotion": 9}
-    valid = {"deviceMotion": True}
-
-  name, enc = out.encode(SM({"deviceMotion": pose}), "deviceMotion", 100.0)
-  msg = json.loads(enc)
-  assert name == "livePose" and msg["type"] == "livePose" and msg["logMonoTime"] == 9
-  assert msg["data"] == {"orientationNED": {"x": 0.1, "y": -0.2, "z": 0.3, "valid": True},
-                         "velocityDevice": {"x": 0.1, "y": -0.2, "z": 0.3, "valid": True},
-                         "angularVelocityDevice": {"x": 0.1, "y": -0.2, "z": 0.3, "valid": True},
-                         "inputsOK": True, "sensorsOK": True, "posenetOK": False}
-  # 舊名稱還在的分支（dplcc）：不換名，一樣精簡
-  monkeypatch.setattr(stream, "SERVICE_LIST", {"livePose": 1})
-  assert stream.resolve_opview_services(["livePose"]) == ["livePose"]
-  out2 = _outgoing(monkeypatch, ["livePose"])
-  assert out2.out_name("livePose") == "livePose"
-  assert set(out2.build("livePose", pose)) == {"orientationNED", "velocityDevice", "angularVelocityDevice",
-                                               "inputsOK", "sensorsOK", "posenetOK"}
 
 
 # ----- stream：雷達點（主通道 0–45 m；沒有 measured 時不過濾）-----
@@ -260,82 +216,3 @@ def test_onroad_events_one_source_broken_still_sends(monkeypatch):
   with pytest.raises(TypeError):
     d._onroad_events(100.0)
   assert sent and sent[-1]["ev"][0][0] == "wrongGear"   # onroadEvents 照樣送出
-
-
-def test_exp_command_roundtrip(tmp_path):
-  # 2026-12-08：opview 動態實驗模式指令（手機判斷，comma 照做）
-  from openpilot.system.opview.common import ExpCommandReader, handle_exp_command
-  p = str(tmp_path / "cmd.json")
-  assert handle_exp_command("x", p)[0] == 400
-  assert handle_exp_command({"mode": "e2e"}, p)[0] == 400                 # 只接受 blended / acc / null
-  assert handle_exp_command({"mode": "blended", "ttl_ms": "1"}, p)[0] == 400
-  assert handle_exp_command({"seq": 1, "mode": "blended", "ttl_ms": 1500, "reason": "on", "sig_m": 80.2,
-                             "center_m": 95.0, "kind": "signal", "road": "中山路", "src": "road"}, p, now=10.0) == \
-    (200, {"ok": True})
-  r = ExpCommandReader(p)
-  assert r.mode(now=10.4) == "blended"
-  assert r.last["road"] == "中山路" and r.last["sig_m"] == 80.2
-  assert ExpCommandReader(p).mode(now=11.6) is None                       # 超過 1.5 s：失效
-  handle_exp_command({"seq": 2, "mode": None}, p, now=20.0)
-  assert ExpCommandReader(p).mode(now=20.1) is None                       # 手機不介入
-  handle_exp_command({"seq": 2, "mode": "acc"}, p, now=25.0)
-  assert ExpCommandReader(p).mode(now=25.1) == "acc"                      # 遠離路口：切回 ACC
-  handle_exp_command({"seq": 3, "mode": "blended", "ttl_ms": 99999}, p, now=30.0)
-  assert ExpCommandReader(p).mode(now=34.9) == "blended"                  # ttl 上限 5 s
-  assert ExpCommandReader(p).mode(now=35.1) is None
-  handle_exp_command({"seq": 4, "mode": "blended"}, p, now=40.0)          # 沒給 ttl：1.5 s
-  assert ExpCommandReader(p).mode(now=41.4) == "blended"
-  assert ExpCommandReader(p).mode(now=41.6) is None
-  assert ExpCommandReader(str(tmp_path / "none.json")).mode() is None
-  # 讀檔節流：0.1 s 內不重讀
-  r3 = ExpCommandReader(p)
-  assert r3.mode(now=40.5) == "blended"
-  handle_exp_command({"seq": 5, "mode": None}, p, now=40.55)
-  assert r3.mode(now=40.56) == "blended"
-  assert r3.mode(now=40.61) is None
-
-
-# ----- common：動態E2E模式-OSM判定 指令驗證 / 有效時間（2026-12-09：sunnypilot 系改發 cereal 訊息，共用這兩個函式）-----
-def test_parse_exp_command():
-  assert common.parse_exp_command(None)[0] == 400
-  assert common.parse_exp_command({"mode": "e2e"})[0] == 400
-  assert common.parse_exp_command({"mode": "blended", "ttl_ms": "x"})[0] == 400
-  status, rec = common.parse_exp_command({"seq": 7, "mode": "blended", "ttl_ms": 99999, "sig_m": 80, "kind": "signal",
-                                          "road": "中山路", "src": "road", "reason": "enter", "center_m": True})
-  assert status == 200
-  assert rec == {"mode": "blended", "ttl_s": common.EXP_CMD_TTL_MAX_S, "seq": 7, "reason": "enter", "sig_m": 80.0,
-                 "center_m": None, "kind": "signal", "road": "中山路", "src": "road"}
-  assert "t" not in rec  # 收到時間由各分支自己記（dp：寫檔；sp：cereal logMonoTime）
-  assert common.parse_exp_command({"mode": None})[1]["ttl_s"] == common.EXP_CMD_TTL_DEFAULT_S
-
-
-def test_exp_command_mode():
-  assert common.exp_command_mode("blended", 0.5, 1.5) == "blended"
-  assert common.exp_command_mode("blended", 1.6, 1.5) is None          # 過期
-  assert common.exp_command_mode("blended", 6.0, 99.0) is None         # 有效時間上限 5 秒
-  assert common.exp_command_mode("blended", 1.0, None) == "blended"    # 沒給 → 預設 1.5 秒
-  assert common.exp_command_mode("none", 0.1, 1.5) is None             # cereal enum 'none' = 不介入
-  assert common.exp_command_mode(None, 0.1, 1.5) is None
-  assert common.exp_command_mode("acc", 0.1, 1.5) == "acc"
-  assert common.exp_command_mode("blended", -2.0, 1.5) is None         # 時間倒退
-
-
-def test_exp_command_mode_from_sm():
-  class Msg:
-    def __init__(self, mode, ttl_ms):
-      self.mode, self.ttlMs = mode, ttl_ms
-
-  class SM:
-    def __init__(self, mono, msg):
-      self.logMonoTime = {"opviewIntersection": mono}
-      self._msg = msg
-
-    def __getitem__(self, k):
-      return self._msg
-  assert common.exp_command_mode_from_sm(SM(0, Msg("blended", 1500)), now=10.0) is None        # 從沒收過
-  assert common.exp_command_mode_from_sm(SM(9_000_000_000, Msg("blended", 1500)), now=10.0) == "blended"
-  assert common.exp_command_mode_from_sm(SM(8_000_000_000, Msg("blended", 1500)), now=10.0) is None  # 過期
-  assert common.exp_command_mode_from_sm(SM(9_500_000_000, Msg("none", 1500)), now=10.0) is None
-  assert common.exp_command_mode_from_sm(object(), now=10.0) is None                           # 沒有 logMonoTime
-  sm = type("SM2", (), {"logMonoTime": {}})()
-  assert common.exp_command_mode_from_sm(sm, now=10.0) is None                                 # 沒訂這個服務

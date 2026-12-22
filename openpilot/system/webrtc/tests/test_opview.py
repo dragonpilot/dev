@@ -79,15 +79,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
     assert body.cameras == ["road"]
 
 
-class TestOpviewTdxDropped(OpenpilotTestCase):
-  # opview 已內建 TDX：opview 請求帶 tdx（舊版 App）時拿掉，不訂閱、不回 500；upstream 格式不受影響
-  def test_opview_tdx_removed(self):
-    body, is_opview = parse_stream_request({"sdp": "x", "initCamera": "road",
-                                            "bridge_services_out": ["carState", "tdx", "modelV2"]})
-    assert is_opview
-    assert "tdx" not in body.bridge_services_out
-    assert body.bridge_services_out[0] == "carState" and "modelV2" in body.bridge_services_out
-
+class TestUpstreamRequest(OpenpilotTestCase):
   def test_upstream_request_unchanged(self):
     body, is_opview = parse_stream_request({"sdp": "x", "cameras": ["road"], "bridge_services_out": ["carState"],
                                             "bridge_services_in": [], "enabled": True})
@@ -137,9 +129,9 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
     proxy.update()  # 30 ms 內第二次不送
     assert ch.send.call_count == 1
     msg = json.loads(ch.send.call_args.args[0])
-    # carState 只送 opview 讀的欄位（假資料 1.5 沒有任何欄位），並附上 opviewAutoHold
+    # carState 只送 opview 讀的欄位（假資料 1.5 沒有任何欄位）
     assert (msg["type"], msg["logMonoTime"], msg["valid"]) == ("carState", 1, True)
-    assert set(msg["data"]) == {"opviewAutoHold"}
+    assert msg["data"] == {}
 
 
 
@@ -191,7 +183,7 @@ class TestOpviewCompactFields(OpenpilotTestCase):
     d = compact_fields(cs, OPVIEW_COMPACT_FIELDS["carState"])
     assert set(d) == set(OPVIEW_COMPACT_FIELDS["carState"])
     assert d["gearShifter"] == "drive" and d["vEgo"] == 12.5 and d["rightBlinker"] is True
-    assert d["cruiseState"] == {} and "buttonEvents" not in d  # cruiseState 只取 enabled（假資料沒有）
+    assert "cruiseState" not in d and "buttonEvents" not in d
 
   def test_missing_field_is_skipped(self):
     # controlsState 在新版 schema 已沒有 vCruiseDEPRECATED：送出空 dict（與 to_dict() 沒有該欄位相同）

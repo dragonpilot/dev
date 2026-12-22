@@ -35,13 +35,13 @@ SESSION_TIMEOUT_SECONDS = 300
 # sunnypilot 的 webrtcd 是 upstream 新版（libdatachannel、只聽 127.0.0.1、要求 cameras + enabled、
 # session 300 秒逾時），以下為了讓 opview 能連上所做的相容處理，全部只作用在 opview session，
 # sunnylink / athena 的 livestream（從 127.0.0.1 來）行為與 upstream 相同。
-# opview 的邏輯（service 別名、精簡欄位、雷達點、eGPU、Auto Hold、專業模式除錯通道、主通道訊息組裝）都在共用模組
+# opview 的邏輯（service 別名、精簡欄位、雷達點、eGPU、專業模式除錯通道、主通道訊息組裝）都在共用模組
 # openpilot/system/opview/（dplcc、dp0111pre、Candy0707 test 用同一份檔案）；這裡只負責 libdatachannel 傳輸、
 # 請求格式轉換與區網存取控制。下面的名稱也從這裡匯出，舊的測試 / 工具照樣可以從 webrtcd 匯入。
 from openpilot.system.opview.common import opview_enabled
 from openpilot.system.opview.stream import (  # noqa: F401
-  OPVIEW_BACKOFF_S, OPVIEW_CAMERAS, OPVIEW_COMPACT_FIELDS, OPVIEW_DEBUG_LABEL, OPVIEW_DROPPED_SERVICES, OPVIEW_LEAD_FIELDS,
-  OPVIEW_MIN_SEND_INTERVAL, OPVIEW_SERVICE_ALIASES, OpviewAutoHoldReader, OpviewDebugLinkLdc, OpviewEgpuReader, OpviewOutgoing,
+  OPVIEW_BACKOFF_S, OPVIEW_CAMERAS, OPVIEW_COMPACT_FIELDS, OPVIEW_DEBUG_LABEL, OPVIEW_LEAD_FIELDS,
+  OPVIEW_MIN_SEND_INTERVAL, OPVIEW_SERVICE_ALIASES, OpviewDebugLinkLdc, OpviewEgpuReader, OpviewOutgoing,
   OpviewTracksReader, compact_fields, compact_model_v2, opview_outgoing_names, opview_to_json, resolve_opview_services,
 )
 
@@ -57,7 +57,6 @@ def parse_stream_request(raw: Any, remote_is_local: bool = True, allow_driver_ca
   - upstream 格式（sunnylink / athena：cameras + enabled）原樣交給 StreamRequestBody，行為不變。
   - opview 格式（initCamera，或明確帶 "client": "opview"）：
       initCamera → cameras=[initCamera]、enabled 預設 True、忽略不認得的欄位（同 dp0111pre）。
-  - opview 請求帶的 tdx 一律拿掉（opview 已內建 TDX，見 OPVIEW_DROPPED_SERVICES）。
   - 不認得的 cereal service → 500（與 dp0111pre / stock webrtcd 一致）。
   - 區網（非 127.0.0.1）來的請求不允許 bridge_services_in：webrtcd 原本只聽 localhost，
     開放給 opview 後不能讓區網任何人往 comma 發 cereal 訊息（testJoystick、can…）。"""
@@ -74,7 +73,7 @@ def parse_stream_request(raw: Any, remote_is_local: bool = True, allow_driver_ca
     known = StreamRequestBody.__dataclass_fields__.keys()
     raw = {k: v for k, v in raw.items() if k in known}
     if isinstance(raw.get("bridge_services_out"), list):
-      out = [svc for svc in raw["bridge_services_out"] if svc not in OPVIEW_DROPPED_SERVICES]
+      out = list(raw["bridge_services_out"])
       raw["bridge_services_out"] = resolve_opview_services(out)
 
   try:
