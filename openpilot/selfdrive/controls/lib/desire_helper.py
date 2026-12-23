@@ -22,6 +22,7 @@ class DesireHelper:
     self.dp_lat_lca_speed = float(dp_lat_lca_speed * CV.MPH_TO_MS)
     self.dp_lat_lca_auto_sec = dp_lat_lca_auto_sec
     self.dp_lat_lca_auto_sec_start = 0.
+    self.dp_lat_lca_auto_done = False  # dp: 本次打燈是否已變過車道
 
   @staticmethod
   def get_lane_change_direction(CS):
@@ -66,7 +67,9 @@ class DesireHelper:
           if blindspot_detected:
             self.dp_lat_lca_auto_sec_start = c_time
           else:
-            if (c_time - self.dp_lat_lca_auto_sec_start) >= self.dp_lat_lca_auto_sec:
+            # dp: 有使用者反映會連續變兩個車道，回查後發現變道完成時計時沒有重置，
+            #     方向燈還亮著就會立刻再變一道。改為每次打燈只自動變一個車道，再變下一道需輕推方向盤。
+            if not self.dp_lat_lca_auto_done and (c_time - self.dp_lat_lca_auto_sec_start) >= self.dp_lat_lca_auto_sec:
               torque_applied = True
 
         if not one_blinker or below_lane_change_speed:
@@ -76,6 +79,7 @@ class DesireHelper:
         elif torque_applied and not blindspot_detected:
           self.lane_change_state = LaneChangeState.laneChangeStarting
           self.lane_change_timer = 0.0
+          self.dp_lat_lca_auto_done = True
 
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
         self.lane_change_timer += DT_MDL
@@ -88,6 +92,10 @@ class DesireHelper:
           else:
             self.lane_change_state = LaneChangeState.off
             self.lane_change_direction = LaneChangeDirection.none
+
+    # dp: 方向燈關閉且沒有在變道時，才允許下一次自動變道（燈亮著時橫向控制短暫中斷不會重新觸發）
+    if not one_blinker and self.lane_change_state == LaneChangeState.off:
+      self.dp_lat_lca_auto_done = False
 
     self.prev_one_blinker = one_blinker and lateral_active
 
