@@ -343,6 +343,8 @@ static bool toyota_tx_hook(const CANPacket_t *msg) {
 }
 
 static safety_config toyota_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Toyota
+
   static const CanMsg TOYOTA_TX_MSGS[] = {
     TOYOTA_COMMON_TX_MSGS
   };
@@ -371,6 +373,10 @@ static safety_config toyota_init(uint16_t param) {
   const uint32_t TOYOTA_PARAM_SECOC = 8UL << TOYOTA_PARAM_OFFSET;
   safety_setup.toyota_secoc = GET_FLAG(param, TOYOTA_PARAM_SECOC);
 #endif
+
+  // dp - use DSU_CRUISE (0x365) for ACC main instead of PCM_CRUISE_2 (0x1D3)
+  const uint32_t TOYOTA_PARAM_UNSUPPORTED_DSU = 16UL << TOYOTA_PARAM_OFFSET;
+  safety_setup.toyota_unsupported_dsu = GET_FLAG(param, TOYOTA_PARAM_UNSUPPORTED_DSU);
 
   safety_setup.toyota_alt_brake = GET_FLAG(param, TOYOTA_PARAM_ALT_BRAKE);
   safety_setup.toyota_stock_longitudinal = GET_FLAG(param, TOYOTA_PARAM_STOCK_LONGITUDINAL);
@@ -426,7 +432,21 @@ static safety_config toyota_init(uint16_t param) {
 
 // dp - rx_ext hook for optional messages (placeholder)
 static void toyota_rx_ext_hook(const CANPacket_t *msg) {
-  SAFETY_UNUSED(msg);
+  if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+    if (safety_setup.toyota_unsupported_dsu) {
+      // DSU_CRUISE (0x365) - Lexus IS, GS_F, RC and other DSU-based cars
+      if (msg_matches(msg, 0x365U, 0U)) {
+        safety.acc_main_on = GET_BIT(msg, 0U);
+        safety.lkas_on = safety.acc_main_on;
+      }
+    } else {
+      // PCM_CRUISE_2 (0x1D3) - most Toyotas (default)
+      if (msg_matches(msg, 0x1D3U, 0U)) {
+        safety.acc_main_on = GET_BIT(msg, 15U);
+        safety.lkas_on = safety.acc_main_on;
+      }
+    }
+  }
 }
 
 static const safety_hooks toyota_hooks = {

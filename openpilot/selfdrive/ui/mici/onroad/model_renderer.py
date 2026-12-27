@@ -143,6 +143,8 @@ class ModelRenderer(BaseModelRenderer):
 
     # lane lines and path fade out while disengaged
     self._visible = 1 - self._status.weight(UIStatus.DISENGAGED)
+    if ui_state.dp_alka_active:  # dp - ALKA: lane lines and path stay drawn while ALKA steers
+      self._visible = 1.0
     if self._visible > 1e-2:
       self._draw_lane_lines()
       self._draw_path()
@@ -256,6 +258,11 @@ class ModelRenderer(BaseModelRenderer):
       return
 
     path_pts = self._path.projected_points + self._draw_offset()
+
+    # dp - ALKA: lateral only, so the path is one flat blue instead of a longitudinal gradient
+    if ui_state.dp_alka_active and ui_state.status == UIStatus.DISENGAGED:
+      draw_polygon(self._rect, path_pts, rl.Color(40, 117, 165, 90))
+      return
 
     if not ui_state.has_longitudinal_control:
       draw_polygon(self._rect, path_pts, gradient=_faded(STOCK_PATH_GRADIENT, self._visible))

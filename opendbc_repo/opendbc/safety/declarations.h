@@ -301,6 +301,10 @@ typedef struct {
   struct sample_t vehicle_speed_2;
   bool vehicle_moving;
   bool acc_main_on; // referred to as "ACC off" in ISO 15622:2018
+  // dp - ALKA. alka_allowed is per-mode config set by the init hook; it lives in the state so the
+  // mode reset clears it before the next init runs, with no line of its own in safety.h.
+  bool alka_allowed;
+  bool lkas_on;  // lateral main switch as panda sees it (ACC main or a per-brand signal)
   uint8_t cruise_button_prev;
   bool safety_rx_checks_invalid;
 
@@ -395,6 +399,7 @@ typedef struct {
   bool toyota_stock_longitudinal;
   bool toyota_lta;
   int toyota_dbc_eps_torque_factor;   // conversion factor for STEER_TORQUE_EPS in %: see dbc file
+  bool toyota_unsupported_dsu;  // dp - ALKA: ACC main comes from DSU_CRUISE (0x365), not PCM_CRUISE_2 (0x1D3)
 
   bool volkswagen_longitudinal;
   bool volkswagen_meb_alt_crc;
@@ -410,6 +415,10 @@ extern SafetyCopy safety_b;
 extern SafetyCopy *current_copy;
 #define safety (current_copy->state)
 #define safety_setup (current_copy->setup)
+
+// dp - ALKA: alternative_experience bit, mirrored by ALTERNATIVE_EXPERIENCE.ALKA in
+// opendbc/safety/__init__.py. Upstream removed its own ALT_EXP_* defines in 1.0.
+#define ALT_EXP_ALKA 1024
 
 extern bool safety_redundancy_fault;
 

@@ -149,8 +149,9 @@ DEFAULT_MAX_LAT_ACCEL = 3.0  # m/s^2
 
 
 class TorqueBar(Widget):
-  def __init__(self):
+  def __init__(self, scale: float = 1.):  # dp - torque-bar: tici reuses this widget, drawn larger
     super().__init__()
+    self._scale = scale
     self._torque_filter = FirstOrderFilter(0, 0.1, 1 / gui_app.target_fps)
     self._torque_line_alpha_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
     self._status = StatusFade(0.1)
@@ -187,6 +188,9 @@ class TorqueBar(Widget):
     # adjust y pos with torque
     torque_line_offset = np.interp(abs(self._torque_filter.x), [0.5, 1], [22, 26])
     torque_line_height = np.interp(abs(self._torque_filter.x), [0.5, 1], [14, 56])
+    # dp - torque-bar: scale after upstream's lines so their constants stay untouched
+    torque_line_offset *= self._scale
+    torque_line_height *= self._scale
 
     # animate alpha and angle span
     line_alpha = self._torque_line_alpha_filter.update(not self._hidden) * (1 - self._status.weight(UIStatus.DISENGAGED))
@@ -198,6 +202,7 @@ class TorqueBar(Widget):
 
     # draw curved line polygon torque bar
     torque_line_radius = 1200
+    torque_line_radius *= self._scale  # dp
     top_angle = -90
     torque_bg_angle_span = line_alpha * TORQUE_ANGLE_SPAN * rect.width / (gui_app.width - SIDE_PANEL_WIDTH)
     torque_start_angle = top_angle - torque_bg_angle_span / 2
@@ -208,15 +213,19 @@ class TorqueBar(Widget):
     cx = rect.x + rect.width / 2
     cy = rect.y + rect.height + torque_line_radius - torque_line_offset
     offset = np.array([cx, cy], dtype=np.float32)
+    # dp - pass cap_radius explicitly so the corners round properly when scaled
+    scaled_cap_radius = 7 * self._scale
 
     # draw bg torque indicator line
-    bg_pts = arc_bar_pts(mid_r, torque_line_height, torque_start_angle, torque_end_angle) + offset
+    bg_pts = arc_bar_pts(mid_r, torque_line_height, torque_start_angle, torque_end_angle,
+                         cap_radius=scaled_cap_radius) + offset
     draw_polygon(rect, bg_pts, color=torque_line_bg_color)
 
     # draw torque indicator line
     a0s = top_angle
     a1s = a0s + torque_bg_angle_span / 2 * self._torque_filter.x
-    sl_pts = arc_bar_pts(mid_r, torque_line_height, a0s, a1s) + offset
+    sl_pts = arc_bar_pts(mid_r, torque_line_height, a0s, a1s,
+                         cap_radius=scaled_cap_radius) + offset
 
     # draw beautiful gradient from center to 65% of the bg torque bar width
     start_grad_pt = (cx - rect.x) / rect.width
@@ -255,5 +264,5 @@ class TorqueBar(Widget):
     # draw center torque bar dot
     if abs(self._torque_filter.x) < 0.5:
       dot_y = self._rect.y + self._rect.height - torque_line_offset - torque_line_height / 2
-      rl.draw_circle(int(cx), int(dot_y), 10 // 2,
+      rl.draw_circle(int(cx), int(dot_y), int(10 * self._scale) // 2,
                      rl.Color(182, 182, 182, int(255 * 0.9 * line_alpha)))

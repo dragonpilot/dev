@@ -67,6 +67,10 @@ static void honda_rx_hook(const CANPacket_t *msg) {
   // 0x326 for all Bosch and some Nidec, 0x1A6 for some Nidec
   if ((msg->addr == 0x326U) || (msg->addr == 0x1A6U)) {
     safety.acc_main_on = GET_BIT(msg, ((msg->addr == 0x326U) ? 28U : 47U));
+    // dp - ALKA: ACC main on = ALKA enabled
+    if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+      safety.lkas_on = safety.acc_main_on;
+    }
     if (!safety.acc_main_on) {
       exit_controls();
     }
@@ -230,7 +234,8 @@ static bool honda_tx_hook(const CANPacket_t *msg) {
 
   // STEER: safety check
   if ((msg->addr == 0xE4U) || (msg->addr == 0x194U)) {
-    if (!safety.controls_allowed) {
+    // dp - ALKA: use lat_control_allowed() instead of controls_allowed
+    if (!lat_control_allowed()) {
       bool steer_applied = (msg->data[0] | msg->data[1]) != 0U;
       if (steer_applied) {
         tx = false;
@@ -265,6 +270,8 @@ static bool honda_tx_hook(const CANPacket_t *msg) {
 }
 
 static safety_config honda_nidec_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Honda Nidec
+
   // 0x1FA is dynamically forwarded based on stock AEB
   // 0xE4 is steering on all cars except CRV and RDX, 0x194 for CRV and RDX,
   // 0x1FA is brake control, 0x30C is acc hud, 0x33D is lkas hud
@@ -312,6 +319,8 @@ static safety_config honda_nidec_init(uint16_t param) {
 }
 
 static safety_config honda_bosch_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Honda Bosch
+
   // Bosch
   static const CanMsg HONDA_BOSCH_TX_MSGS[] = {
     {0xE4, 0, 5, .check_relay = true},

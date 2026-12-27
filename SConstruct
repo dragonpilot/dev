@@ -145,7 +145,7 @@ env = Environment(
   LIBPATH=[
     "#openpilot/common",
     "#msgq_repo",
-    "#openpilot/selfdrive/pandad",
+    "#dragonpilot/selfdrive/pandad_tici" if "TICI_DOS" in os.environ else "#openpilot/selfdrive/pandad",
     "#rednose_repo/rednose/helpers",
     [x.LIB_DIR for x in pkgs],
   ],
@@ -285,6 +285,7 @@ Export('messaging')
 
 # Build other submodules
 SConscript(['panda/SConscript'])
+SConscript(['panda_tici/SConscript'])
 
 # Build rednose library
 SConscript(['rednose_repo/rednose/SConscript'])
@@ -300,6 +301,7 @@ if arch == "comma_arm64":
 # Build selfdrive
 SConscript([
   'openpilot/selfdrive/pandad/SConscript',
+  'dragonpilot/selfdrive/pandad_tici/SConscript',
   'openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/SConscript',
   'openpilot/selfdrive/locationd/SConscript',
   'openpilot/selfdrive/modeld/SConscript',

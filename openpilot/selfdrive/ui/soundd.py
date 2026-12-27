@@ -10,9 +10,11 @@ from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
+from openpilot.common.params import Params
 
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
+from dragonpilot.selfdrive.ui.lib.go_alert_sound import GoAlertReader, GO_ALERT, GO_ALERT_WAV  # dp - go-alert
 
 SAMPLE_RATE = 48000
 SAMPLE_BUFFER = 4096 # (approx 100ms)
@@ -29,6 +31,8 @@ DB_SCALE = 30 # AMBIENT_DB + DB_SCALE is where MAX_VOLUME is applied
 VOLUME_BASE = 20
 if HARDWARE.get_device_type() == "tizi":
   AMBIENT_DB = 30
+# rick - for c3
+if HARDWARE.get_device_type() in ("tizi", "tici"):
   VOLUME_BASE = 10
 
 AudibleAlert = log.SelfdriveState.AudibleAlert
@@ -55,6 +59,7 @@ sound_list: dict[int, tuple[str, int | None, float]] = {
   CRITICAL_MAX: ("critical_max.wav", None, MAX_VOLUME),
   DM_CRITICAL_MAX: ("dm_critical_max.wav", None, MAX_VOLUME),
 }
+sound_list[GO_ALERT] = (GO_ALERT_WAV, 1, MAX_VOLUME)  # dp - go-alert: its own chime, registered here so every upstream lookup just works
 
 # critical alerts ramp up in volume, then switch to their max sound
 critical_max_sounds = {
@@ -62,6 +67,19 @@ critical_max_sounds = {
   AudibleAlert.warningImmediateSystem: CRITICAL_MAX,
   AudibleAlert.warningImmediateUser: DM_CRITICAL_MAX,
 }
+
+# dp - ALKA: chime on the ALKA armed/disarmed edge without touching the upstream AudibleAlert
+# enum (which would break comma's log parsing). These are internal sound keys like upstream's
+# CRITICAL_MAX; -1 and -2 are upstream's, so dp starts well clear of them. Adding to sound_list
+# means every upstream lookup and the loader work unchanged, hence the path relative to
+# openpilot's sounds dir.
+DP_ALKA_ENABLED = -101
+DP_ALKA_DISABLED = -102
+DP_SOUNDS_DIR = "../../../../dragonpilot/selfdrive/assets/sounds/"
+sound_list.update({
+  DP_ALKA_ENABLED: (DP_SOUNDS_DIR + "autosteer_enabled.wav", 1, MAX_VOLUME),
+  DP_ALKA_DISABLED: (DP_SOUNDS_DIR + "autosteer_disabled.wav", 1, MAX_VOLUME),
+})
 
 def check_selfdrive_timeout_alert(sm):
   ss_missing = time.monotonic() - sm.recv_time['selfdriveState']
@@ -81,6 +99,7 @@ class Soundd:
     self.current_sound = AudibleAlert.none
     self.current_volume = MIN_VOLUME
     self.current_sound_frame = 0
+    self.last_announced_alka = False  # dp - ALKA: last state we chimed for
 
     self.ramp_start_volume = MIN_VOLUME
     self.ramp_start_time = 0.
@@ -89,6 +108,11 @@ class Soundd:
     self.pending_stop = False
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
+
+    try:
+      self._dp_dev_audible_alert_mode = int(Params().get("dp_dev_audible_alert_mode"))
+    except:
+      self._dp_dev_audible_alert_mode = 0
 
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
@@ -130,6 +154,10 @@ class Soundd:
           self.pending_stop = False
           break
 
+      # dp - set vol to 0 instead
+      if self._dp_dev_audible_alert_mode == 2 or (self._dp_dev_audible_alert_mode == 1 and self.current_alert in [AudibleAlert.engage, AudibleAlert.disengage]):
+        self.current_volume = 0
+
     return ret * self.current_volume
 
   def callback(self, data_out: np.ndarray, frames: int, time, status) -> None:
@@ -167,6 +195,19 @@ class Soundd:
       self.update_alert(AudibleAlert.none)
       self.selfdrive_timeout_alert = False
 
+  def update_alka_sound(self, sm):
+    # dp - ALKA: chime when the ALKA state differs from what we last announced.
+    # A real AudibleAlert (> 0) keeps priority: while one sounds, we defer rather
+    # than drop — last_announced isn't updated, so the chime fires once the
+    # channel frees (none == 0, or a DP chime < 0). It chimes for the CURRENT
+    # state, so a deferred chime is never stale, and a net no-op flip stays quiet.
+    # dp - ALKA: armed, not active. active also folds in speed/gear/door gating, so
+    # chiming on it played the pair at every stop light below dp_lat_alka_min_speed.
+    alka_active = bool(sm['controlsStateExt'].alkaArmed)
+    if alka_active != self.last_announced_alka and self.current_alert <= AudibleAlert.none:
+      self.update_alert(DP_ALKA_ENABLED if alka_active else DP_ALKA_DISABLED)
+      self.last_announced_alka = alka_active
+
   def calculate_volume(self, weighted_db):
     volume = ((weighted_db - AMBIENT_DB) / DB_SCALE) * (MAX_VOLUME - MIN_VOLUME) + MIN_VOLUME
     return math.pow(VOLUME_BASE, (np.clip(volume, MIN_VOLUME, MAX_VOLUME) - 1))
@@ -183,14 +224,19 @@ class Soundd:
     import sounddevice as sd
     micd.patch_sounddevice(sd)
 
-    sm = messaging.SubMaster(['selfdriveState', 'soundPressure'])
+    sm = messaging.SubMaster(['selfdriveState', 'soundPressure', 'controlsStateExt'])  # dp - ALKA: armed state for the chime
 
     with self.get_stream(sd) as stream:
       rk = Ratekeeper(20)
+      go_alert = GoAlertReader()  # dp - go-alert
 
       cloudlog.info(f"soundd stream started: {stream.samplerate=} {stream.channels=} {stream.dtype=} {stream.device=}, {stream.blocksize=}")
       while True:
         sm.update(0)
+        # dp - go-alert: up here in its own region, away from get_audible_alert() below where alka hooks in.
+        # Only into silence, and a real alert arriving mid-chime still replaces it.
+        if go_alert.update() and self.current_alert == AudibleAlert.none:
+          self.update_alert(GO_ALERT)
 
         # freeze volume during alerts to avoid mic feedback increasing volume
         if sm.updated['soundPressure']:
@@ -199,6 +245,7 @@ class Soundd:
             self.current_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
 
         self.get_audible_alert(sm)
+        self.update_alka_sound(sm)  # dp - ALKA
 
         if self.current_alert in critical_max_sounds:
           elapsed = time.monotonic() - self.ramp_start_time

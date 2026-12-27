@@ -27,13 +27,17 @@
 #include "opendbc/safety/modes/nissan.h"
 #include "opendbc/safety/modes/volkswagen_mlb.h"
 #include "opendbc/safety/modes/volkswagen_mqb.h"
+#ifndef STM32F4  // dp - c3: CAN FD only
 #include "opendbc/safety/modes/volkswagen_meb.h"
+#endif
 #include "opendbc/safety/modes/volkswagen_pq.h"
 #include "opendbc/safety/modes/elm327.h"
 #include "opendbc/safety/modes/body.h"
 #include "opendbc/safety/modes/psa.h"
 #include "opendbc/safety/modes/byd.h"
+#ifndef STM32F4  // dp - c3: CAN FD only
 #include "opendbc/safety/modes/hyundai_canfd.h"
+#endif
 
 static bool GET_BIT(const CANPacket_t *msg, uint32_t b) {
   return ((msg->data[b / 8U] >> (b % 8U)) & 0x1U) != 0U;
@@ -389,7 +393,9 @@ static const safety_hook_config safety_hook_registry[] = {
   {SAFETY_CHRYSLER, &chrysler_hooks},
   {SAFETY_SUBARU, &subaru_hooks},
   {SAFETY_VOLKSWAGEN_MQB, &volkswagen_mqb_hooks},
+#ifndef STM32F4  // dp - c3: CAN FD only
   {SAFETY_VOLKSWAGEN_MEB, &volkswagen_meb_hooks},
+#endif
   {SAFETY_NISSAN, &nissan_hooks},
   {SAFETY_NOOUTPUT, &nooutput_hooks},
   {SAFETY_HYUNDAI_LEGACY, &hyundai_legacy_hooks},
@@ -398,7 +404,9 @@ static const safety_hook_config safety_hook_registry[] = {
   {SAFETY_FORD, &ford_hooks},
   {SAFETY_RIVIAN, &rivian_hooks},
   {SAFETY_TESLA, &tesla_hooks},
+#ifndef STM32F4  // dp - c3: CAN FD only
   {SAFETY_HYUNDAI_CANFD, &hyundai_canfd_hooks},
+#endif
 #ifdef ALLOW_DEBUG
   {SAFETY_MG, &mg_hooks},
   {SAFETY_CHRYSLER_CUSW, &chrysler_cusw_hooks},

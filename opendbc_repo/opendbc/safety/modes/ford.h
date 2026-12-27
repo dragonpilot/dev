@@ -143,6 +143,12 @@ static void ford_rx_hook(const CANPacket_t *msg) {
     // Signal: CcStat_D_Actl
     uint8_t cruise_state = msg->data[1] & 0x07U;
     bool cruise_engaged = (cruise_state == 4U) || (cruise_state == 5U);
+    // dp - ALKA: Ford ACC main is on in Standby (3) and the Active states (4, 5)
+    safety.acc_main_on = (cruise_state == 3U) || cruise_engaged;
+    // dp - ALKA: ACC main on = ALKA enabled
+    if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+      safety.lkas_on = safety.acc_main_on;
+    }
     pcm_cruise_check(cruise_engaged);
   }
 }
@@ -266,6 +272,8 @@ static bool ford_tx_hook(const CANPacket_t *msg) {
 }
 
 static safety_config ford_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Ford
+
   // warning: quality flags are not yet checked in openpilot's CAN parser,
   // this may be the cause of blocked messages
   static const RxCheck ford_rx_checks[] = {

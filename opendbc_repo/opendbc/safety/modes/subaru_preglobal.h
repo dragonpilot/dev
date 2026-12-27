@@ -27,6 +27,12 @@ static void subaru_preglobal_rx_hook(const CANPacket_t *msg) {
   // enter controls on rising edge of ACC, exit controls on ACC off
   if (msg_matches(msg, MSG_SUBARU_PG_CruiseControl, SUBARU_PG_MAIN_BUS)) {
     bool cruise_engaged = GET_BIT(msg, 49U);
+    // dp - ALKA: Cruise_On (bit 48)
+    safety.acc_main_on = GET_BIT(msg, 48U);
+    // dp - ALKA: ACC main on = ALKA enabled
+    if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0)) {
+      safety.lkas_on = safety.acc_main_on;
+    }
     pcm_cruise_check(cruise_engaged);
   }
 
@@ -72,6 +78,8 @@ static bool subaru_preglobal_tx_hook(const CANPacket_t *msg) {
 }
 
 static safety_config subaru_preglobal_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for Subaru preglobal
+
   static const CanMsg SUBARU_PG_TX_MSGS[] = {
     {MSG_SUBARU_PG_ES_Distance, SUBARU_PG_MAIN_BUS, 8, .check_relay = true},
     {MSG_SUBARU_PG_ES_LKAS,     SUBARU_PG_MAIN_BUS, 8, .check_relay = true},

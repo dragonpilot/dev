@@ -4,6 +4,7 @@ from openpilot.cereal import log
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+from dragonpilot.selfdrive.ui.lib.go_alert_flash import go_alert_flash  # dp - go-alert
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
@@ -12,6 +13,7 @@ from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
+from dragonpilot.selfdrive.ui.onroad.border_indicator import DpBorderIndicator  # dp
 
 OpState = log.SelfdriveState.OpenpilotState
 CALIBRATED = log.ExtrinsicsCalibration.Status.calibrated
@@ -24,6 +26,9 @@ BORDER_COLORS = {
   UIStatus.OVERRIDE: rl.Color(0x89, 0x92, 0x8D, 0xFF),  # Gray for override state
   UIStatus.ENGAGED: rl.Color(0x16, 0x7F, 0x40, 0xFF),  # Green for engaged state
 }
+# dp - ALKA: not a UIStatus member - mici's StatusFade iterates that enum and indexes every
+# colour dict by it, so a fourth status would be a KeyError there.
+DP_ALKA_BORDER_COLOR = rl.Color(0x22, 0xa0, 0xdc, 0xf1)
 
 WIDE_CAM_MAX_SPEED = 5.0  # m/s (11 mph)
 ROAD_CAM_MIN_SPEED = 10.0  # m/s (22 mph)
@@ -47,6 +52,7 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer = HudRenderer()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
+    self._dp_border_indicator = DpBorderIndicator()  # dp
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -78,14 +84,23 @@ class AugmentedRoadView(CameraView):
     # Render the base camera view
     super()._render(self._content_rect)
 
+    hide_hud = False
+    # dp - the param is authored in km/h; convert here so ui_state carries no derived value
+    hide_hud_speed_ms = ui_state.dp_ui_hide_hud_speed_kph * 0.278
+    if hide_hud_speed_ms > 0. and ui_state.sm['carState'].vEgo > hide_hud_speed_ms:
+      hide_hud = True
+
     # Draw all UI overlays
     self.model_renderer.render(self._content_rect)
-    self._hud_renderer.render(self._content_rect)
+    if not hide_hud:
+      self._hud_renderer.render(self._content_rect)
     self.alert_renderer.render(self._content_rect)
-    self.driver_state_renderer.render(self._content_rect)
+    if not hide_hud:
+      self.driver_state_renderer.render(self._content_rect)
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
+    go_alert_flash.render(self._content_rect)  # dp - go-alert: in upstream's own extension point, where no other feature draws
 
     # End clipping region
     rl.end_scissor_mode()
@@ -105,9 +120,13 @@ class AugmentedRoadView(CameraView):
     rl.draw_rectangle_lines_ex(rect, UI_BORDER_SIZE, rl.BLACK)
     border_roundness = 0.12
     border_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
+    # dp - ALKA: use ALKA border color when active and disengaged
+    if ui_state.dp_alka_active and ui_state.status == UIStatus.DISENGAGED:
+      border_color = DP_ALKA_BORDER_COLOR
     border_rect = rl.Rectangle(rect.x + UI_BORDER_SIZE, rect.y + UI_BORDER_SIZE,
                                rect.width - 2 * UI_BORDER_SIZE, rect.height - 2 * UI_BORDER_SIZE)
     rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
+    self._dp_border_indicator.render(rect)  # dp
 
   def _switch_stream_if_needed(self, sm):
     if sm['carParams'].openpilotLongitudinalControl and WIDE_CAM in self.available_streams:

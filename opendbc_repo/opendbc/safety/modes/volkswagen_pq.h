@@ -48,6 +48,8 @@ static uint32_t volkswagen_pq_compute_checksum(const CANPacket_t *msg) {
 }
 
 static safety_config volkswagen_pq_init(uint16_t param) {
+  safety.alka_allowed = true;  // dp - ALKA enabled for VW PQ
+
   // Transmit of GRA_Neu is allowed on bus 0 and 2 to keep compatibility with gateway and camera integration
   static const CanMsg VOLKSWAGEN_PQ_STOCK_TX_MSGS[] = {
     {MSG_HCA_1, 0, 5, .check_relay = true},
@@ -97,6 +99,13 @@ static void volkswagen_pq_rx_hook(const CANPacket_t *msg) {
   if (msg_matches(msg, MSG_LENKHILFE_3, 0U)) {
     int torque_driver_new = sign_magnitude(GET_BYTES_LE(msg, 2, 2) & 0x3FFU, GET_BIT(msg, 26U));
     update_sample(&safety.torque_driver, torque_driver_new);
+  }
+
+  // dp - ALKA: lkas_on follows the ACC main switch (Motor_5.MO5_GRA_Hauptsch). Upstream reads it
+  // only with openpilot longitudinal, so this is its own block instead of a change to that one.
+  if (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0) && msg_matches(msg, MSG_MOTOR_5, 0U)) {
+    safety.acc_main_on = GET_BIT(msg, 50U);
+    safety.lkas_on = safety.acc_main_on;
   }
 
   if (safety_setup.volkswagen_longitudinal) {

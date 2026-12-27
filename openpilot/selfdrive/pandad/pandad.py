@@ -11,6 +11,11 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.common.swaglog import cloudlog
 
 
+# dp - how long the panda gets to appear before we conclude it is wedged. Measured ~9.6s
+# to come back from a GPIO reset on an o3XL; a bricked panda costs one of these per
+# flash attempt, so keep the margin real but bounded.
+PANDA_BOOT_TIMEOUT = 15
+
 def panda_ready() -> bool:
   """Is the panda up and running the firmware we ship?"""
   try:
@@ -77,6 +82,10 @@ def main() -> None:
       count += 1
 
       HARDWARE.reset_internal_panda()
+      # dp - upstream's panda_ready() gives the panda 1s after the reset above. Some boards
+      # need ~10s, so a healthy panda was judged dead and reflashed through DFU on every
+      # boot. Wait for it here; this returns as soon as the panda answers.
+      Panda.wait_for_panda(None, PANDA_BOOT_TIMEOUT)
       if not panda_ready():
         flash_panda()
         assert panda_ready(), "panda not ready after flashing"
