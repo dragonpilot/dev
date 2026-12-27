@@ -22,7 +22,7 @@ class DesireHelper:
     self.dp_lat_lca_speed = float(dp_lat_lca_speed * CV.MPH_TO_MS)
     self.dp_lat_lca_auto_sec = dp_lat_lca_auto_sec
     self.dp_lat_lca_auto_sec_start = 0.
-    self.dp_lat_lca_auto_done = False  # dp: 本次打燈是否已變過車道
+    self.dp_lat_lca_auto_done = False  # dp - lca: this blinker activation already changed a lane
 
   @staticmethod
   def get_lane_change_direction(CS):
@@ -67,8 +67,9 @@ class DesireHelper:
           if blindspot_detected:
             self.dp_lat_lca_auto_sec_start = c_time
           else:
-            # dp: 有使用者反映會連續變兩個車道，回查後發現變道完成時計時沒有重置，
-            #     方向燈還亮著就會立刻再變一道。改為每次打燈只自動變一個車道，再變下一道需輕推方向盤。
+            # dp - lca: the timer is not reset when a lane change completes, so with the blinker
+            # still on the next one started at once and the car crossed two lanes. One automatic
+            # lane change per blinker activation; a further one needs a nudge on the wheel.
             if not self.dp_lat_lca_auto_done and (c_time - self.dp_lat_lca_auto_sec_start) >= self.dp_lat_lca_auto_sec:
               torque_applied = True
 
@@ -93,7 +94,8 @@ class DesireHelper:
             self.lane_change_state = LaneChangeState.off
             self.lane_change_direction = LaneChangeDirection.none
 
-    # dp: 方向燈關閉且沒有在變道時，才允許下一次自動變道（燈亮著時橫向控制短暫中斷不會重新觸發）
+    # dp - lca: re-arm only once the blinker is off and no lane change is running, so a brief
+    # lateral dropout with the blinker still on does not trigger a second one
     if not one_blinker and self.lane_change_state == LaneChangeState.off:
       self.dp_lat_lca_auto_done = False
 
