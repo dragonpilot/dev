@@ -9,6 +9,7 @@ from opendbc.car.honda.carcontroller import CarController
 from opendbc.car.honda.carstate import CarState
 from opendbc.car.honda.radar_interface import RadarInterface
 from opendbc.car.interfaces import CarInterfaceBase
+from opendbc.car.honda.eps_mod import EPS_MOD_PID  # dp - eps-mod
 
 TransmissionType = structs.CarParams.TransmissionType
 
@@ -55,6 +56,13 @@ class CarInterface(CarInterfaceBase):
       ret.safetyConfigs = [get_safety_config(structs.CarParams.SafetyModel.hondaNidec)]
       ret.openpilotLongitudinalControl = True
 
+      # dp - imported here rather than at the top so this feature's whole footprint in this
+      # upstream file is one hunk: dropping the feature drops the import with it, and any
+      # other honda feature that patches this function never conflicts on a shared import.
+      from opendbc.car.dp_params import DP_CAR
+      if DP_CAR["dp_honda_nidec_stock_long"]:
+        ret.openpilotLongitudinalControl = False
+
       ret.pcmCruise = True
 
     if candidate == CAR.HONDA_CRV_5G and 0x12f8bfa7 in fingerprint[CAN.radar]:
@@ -93,6 +101,10 @@ class CarInterface(CarInterfaceBase):
     for fw in car_fw:
       if fw.ecu == "eps" and b"," in fw.fwVersion:
         ret.dashcamOnly = True
+        # dp - eps-mod: the modified EPS is supported. Undo the line above instead of replacing it,
+        # so upstream's detection stays untouched
+        ret.dashcamOnly = False
+        ret.flags |= HondaFlags.EPS_MODIFIED.value
 
     if candidate == CAR.HONDA_CIVIC:
       ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = [[1.1], [0.33]]
@@ -173,6 +185,11 @@ class CarInterface(CarInterfaceBase):
       ret.steerActuatorDelay = 0.15
       CarInterfaceBase.configure_torque_tune(candidate, ret.lateralTuning)
 
+    # dp - eps-mod: the modified EPS delivers more torque, so it runs lower gains. Applied below the per-car
+    # chain so it never shares a hunk with upstream's tuning lines
+    if ret.flags & HondaFlags.EPS_MODIFIED and candidate in EPS_MOD_PID:
+      ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = EPS_MOD_PID[candidate]
+
     if candidate == CAR.ACURA_RDX_3G_MMR:
       CarControllerParams.BOSCH_GAS_LOOKUP_V = [0, 2000] # alpha longitudinal pedal tuning
       ret.dashcamOnly = is_release  # TODO: release from dashcam when there's enough driving data for torqued/paramsd to converge
@@ -192,6 +209,8 @@ class CarInterface(CarInterfaceBase):
       ret.safetyConfigs[-1].safetyParam |= HondaSafetyFlags.RADARLESS.value
     if ret.flags & HondaFlags.BOSCH_CANFD:
       ret.safetyConfigs[-1].safetyParam |= HondaSafetyFlags.BOSCH_CANFD.value
+    if not ret.openpilotLongitudinalControl and not (ret.flags & HondaFlags.BOSCH):
+      ret.safetyConfigs[-1].safetyParam |= HondaSafetyFlags.NIDEC_STOCK_LONG.value
 
     # min speed to enable ACC. if car can do stop and go, then set enabling speed
     # to a negative value, so it won't matter. Otherwise, add 0.5 mph margin to not

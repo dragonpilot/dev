@@ -5,6 +5,7 @@ from opendbc.car import Bus, DT_CTRL, rate_limit, make_tester_present_msg, struc
 from opendbc.car.honda import hondacan
 from opendbc.car.honda.values import CAR, CruiseButtons, HondaFlags, CarControllerParams
 from opendbc.car.interfaces import CarControllerBase
+from opendbc.car.honda.eps_mod import get_eps_mod_lookup, eps_mod_torque  # dp - eps-mod
 
 VisualAlert = structs.CarControl.HUDControl.VisualAlert
 LongCtrlState = structs.CarControl.Actuators.LongControlState
@@ -94,6 +95,7 @@ class CarController(CarControllerBase):
     self.params = CarControllerParams(CP)
     self.CAN = hondacan.CanBus(CP)
     self.tja_control = bool(CP.flags & HondaFlags.BOSCH_TJA_CONTROL)
+    self.eps_mod_lookup = get_eps_mod_lookup(CP)  # dp - eps-mod
 
     self.braking = False
     self.brake_steady = 0.
@@ -139,6 +141,9 @@ class CarController(CarControllerBase):
 
     # steer torque is converted back to CAN reference (positive when steering right)
     apply_torque = int(np.clip(-limited_torque, -1.0, 1.0) * self.params.STEER_MAX)
+    # dp - eps-mod: the modified EPS takes a wider, non-linear request range than STEER_MAX
+    if self.eps_mod_lookup is not None:
+      apply_torque = eps_mod_torque(self.eps_mod_lookup, -limited_torque)
 
     # Send CAN commands
     can_sends = []

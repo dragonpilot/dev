@@ -284,12 +284,14 @@ static safety_config honda_nidec_init(uint16_t param) {
   };
 
   const uint16_t HONDA_PARAM_NIDEC_ALT = 4;
+  const uint16_t HONDA_PARAM_NIDEC_STOCK_LONG = 32;  // dp - mirrors HondaSafetyFlags.NIDEC_STOCK_LONG
 
   safety_setup.honda_hw = HONDA_NIDEC;
   safety_setup.honda_alt_brake_msg = false;
   safety_setup.honda_bosch_long = false;
   safety_setup.honda_bosch_radarless = false;
   safety_setup.honda_bosch_canfd = false;
+  safety_setup.honda_nidec_stock_long = GET_FLAG(param, HONDA_PARAM_NIDEC_STOCK_LONG);  // dp
 
   safety_config ret;
 
@@ -314,6 +316,17 @@ static safety_config honda_nidec_init(uint16_t param) {
   }
 
   SET_TX_MSGS(HONDA_N_TX_MSGS, ret);
+
+  // dp - nidec-stock-long: steering and LKAS HUD only. Without 0x1FA and 0x30C in the list, openpilot cannot
+  // send brake or ACC HUD and the stock ones are forwarded untouched
+  static const CanMsg HONDA_N_STOCK_LONG_TX_MSGS[] = {
+    {0xE4, 0, 5, .check_relay = true},
+    {0x194, 0, 4, .check_relay = true},
+    {0x33D, 0, 5, .check_relay = true},
+  };
+  if (safety_setup.honda_nidec_stock_long) {
+    SET_TX_MSGS(HONDA_N_STOCK_LONG_TX_MSGS, ret);
+  }
 
   return ret;
 }
@@ -444,6 +457,10 @@ static bool honda_nidec_fwd_hook(int bus_num, int addr) {
     // forwarded if stock AEB is active
     bool is_brake_msg = addr == 0x1FA;
     block_msg = is_brake_msg && !safety.honda_fwd_brake;
+    // dp - nidec-stock-long: the stock brake command always passes, nothing of ours replaces it
+    if (safety_setup.honda_nidec_stock_long) {
+      block_msg = false;
+    }
   }
 
   return block_msg;
